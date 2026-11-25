@@ -1,6 +1,8 @@
 html:has(.radio-dialog[open]) {overflow:hidden}
 
 .radio-dialog {
+  --radio-card-height:clamp(228px,36dvh,288px);
+  --radio-portrait-size:clamp(104px,19vw,172px);
   position:fixed;
   inset:auto 0 max(14px,env(safe-area-inset-bottom));
   margin:0 auto;
@@ -16,13 +18,19 @@ html:has(.radio-dialog[open]) {overflow:hidden}
   overflow:auto;
   overscroll-behavior:contain;
 }
+.radio-dialog:not(.radio-intrusion) {animation:radio-arrival .32s ease-out .06s both}
+@keyframes radio-arrival {
+  from {opacity:0;transform:translateY(8px)}
+  to {opacity:1;transform:none}
+}
 .radio-dialog::backdrop {background:#03091466;backdrop-filter:blur(1.5px)}
 .radio-card {
   display:grid;
-  grid-template-columns:clamp(164px,23vw,256px) minmax(0,1fr);
-  grid-template-rows:auto 1fr auto;
+  block-size:var(--radio-card-height);
+  grid-template-columns:var(--radio-portrait-size) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) 42px;
   column-gap:clamp(14px,2.4vw,30px);
-  row-gap:12px;
+  row-gap:8px;
   align-items:center;
   padding:clamp(14px,2vw,23px);
   border-radius:inherit;
@@ -30,7 +38,7 @@ html:has(.radio-dialog[open]) {overflow:hidden}
     linear-gradient(180deg,#0c1c30 18%,#0c1c30f5 62%,#0b2239da),
     url('../assets/north-base.png') center 68% / cover;
 }
-.radio-card>.radio-portrait {grid-column:1;grid-row:1/span 4;border-radius:14px;align-self:center}
+.radio-card-portrait {grid-column:1;grid-row:1/-1;aspect-ratio:1;display:grid;place-items:center;border-radius:13px;overflow:hidden}
 .radio-portrait {
   display:block;
   width:100%;
@@ -48,29 +56,29 @@ html:has(.radio-dialog[open]) {overflow:hidden}
 }
 .radio-portrait-symbol svg {width:45%;height:45%}
 .radio-heading,.radio-message,.radio-footer {grid-column:2}
-.radio-heading {display:flex;align-items:center;gap:clamp(9px,1.5vw,17px);padding:0 0 12px;border-bottom:1px solid #346080}
+.radio-heading {display:flex;align-items:center;gap:clamp(9px,1.5vw,15px);padding:0 0 7px;border-bottom:1px solid #346080}
+.radio-heading>div {min-width:0}
 .radio-badge {
   display:grid;
   flex:none;
   place-items:center;
-  width:56px;
-  height:56px;
-  border-radius:14px;
+  width:42px;
+  height:42px;
+  border-radius:11px;
   background:#102c45;
   color:#87e1fb;
   box-shadow:inset 0 0 0 1px #356f94,inset 0 0 14px #3292bc4d;
 }
 .radio-badge svg {width:55%;height:55%}
-.radio-heading h2 {font-size:clamp(19px,3.1vw,37px);line-height:1.12;letter-spacing:-.025em;overflow-wrap:anywhere}
-.radio-heading p {color:#a2cee7;font-size:clamp(12px,1.6vw,20px);margin-top:4px;line-height:1.2}
-.radio-heading time {margin-left:auto;padding:4px 0 4px clamp(8px,1.8vw,22px);border-left:1px solid #316080;color:#93e2f7;font-size:clamp(14px,2vw,25px);font-variant-numeric:tabular-nums}
-.radio-message {align-self:start;min-height:3.2em;font-size:clamp(17px,2vw,26px);line-height:1.42;overflow-wrap:anywhere}
+.radio-heading h2 {font-size:clamp(16px,1.85vw,24px);line-height:1.1;letter-spacing:-.018em;overflow-wrap:anywhere}
+.radio-heading p {color:#a2cee7;font-size:clamp(11px,1.2vw,15px);margin-top:3px;line-height:1.2}
+.radio-heading time {margin-left:auto;padding:4px 0 4px clamp(8px,1.8vw,18px);border-left:1px solid #316080;color:#93e2f7;font-size:clamp(13px,1.6vw,21px);font-variant-numeric:tabular-nums}
+.radio-message {align-self:stretch;min-height:0;overflow:auto;overscroll-behavior:contain;font-size:clamp(16px,1.55vw,22px);line-height:1.4;overflow-wrap:anywhere}
+.radio-message p {line-height:inherit}
 .radio-subject {color:#9cd7ea;font-size:.62em;font-weight:700;margin-bottom:4px}
-.radio-footer {display:flex;flex-wrap:wrap;align-items:center;gap:8px 13px;min-width:0}
-.radio-footer>.text-button {color:#b6d4e5;font-size:12px}
-.radio-page {margin-left:auto;color:#95b4cb;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.radio-next {justify-content:center;min-width:126px;min-height:44px;margin-left:auto;border-radius:10px;box-shadow:0 0 19px #57c5ec45;font-size:16px}
-.radio-page+.radio-next {margin-left:0}
+.radio-footer {display:flex;justify-content:flex-end;align-items:center;gap:13px;min-width:0}
+.radio-page {color:#95b4cb;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.radio-next {justify-content:center;min-width:126px;min-height:40px;border-radius:10px;box-shadow:0 0 19px #57c5ec45;font-size:16px}
 .radio-avatar-mini {display:block;flex:none;width:30px;border-radius:6px}
 .dispatch-author {width:100%;display:flex;align-items:center;gap:7px;padding:4px;border:0;border-radius:5px;background:none;text-align:left}
 .dispatch-author .radio-avatar-mini {width:34px}
@@ -88,16 +96,20 @@ html:has(.radio-dialog[open]) {overflow:hidden}
 .ending-transmission>svg {margin-left:auto;color:var(--cyan)}
 
 @media (max-width:620px) {
-  .radio-dialog {width:calc(100% - 20px);border-radius:17px;inset-block-end:max(8px,env(safe-area-inset-bottom));max-height:calc(100dvh - 18px)}
-  .radio-card {grid-template-columns:68px minmax(0,1fr);padding:12px;gap:9px 11px}
-  .radio-card>.radio-portrait {grid-row:1;border-radius:8px}
+  .radio-dialog {--radio-card-height:clamp(228px,36dvh,274px);--radio-portrait-size:50px;width:calc(100% - 20px);border-radius:17px;inset-block-end:max(8px,env(safe-area-inset-bottom));max-height:calc(100dvh - 18px)}
+  .radio-card {grid-template-rows:auto minmax(0,1fr) 38px;padding:10px;gap:6px 9px}
+  .radio-card-portrait {grid-row:1;border-radius:8px}
   .radio-heading {gap:7px;padding-bottom:0;border:0}
   .radio-badge {display:none}
   .radio-heading time {font-size:13px}
-.radio-message,.radio-footer {grid-column:1/-1}
-  .radio-message {border-top:1px solid #346080;padding-top:10px;font-size:17px}
-  .radio-next {min-width:104px;font-size:14px}
+  .radio-message,.radio-footer {grid-column:1/-1}
+  .radio-message {border-top:1px solid #346080;padding-top:5px;font-size:15px}
+  .radio-next {min-width:104px;min-height:36px;font-size:14px}
   .journal-author .radio-avatar-mini {display:none}
+}
+@media (max-width:360px) {
+  .radio-dialog {--radio-card-height:clamp(236px,40dvh,290px)}
+  .radio-message {font-size:14px}
 }
 
 .radio-intrusion {
@@ -130,11 +142,12 @@ html:has(.radio-dialog[open]) {overflow:hidden}
   to {opacity:0;transform:translateY(55%)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .radio-intrusion,.radio-interference {animation:none}
+  .radio-dialog:not(.radio-intrusion),.radio-intrusion,.radio-interference {animation:none}
 }
 @media (max-height:480px) and (min-width:621px) {
-  .radio-card {grid-template-columns:clamp(90px,31dvh,164px) minmax(0,1fr)}
-  .radio-heading h2 {font-size:22px}
+  .radio-dialog {--radio-card-height:clamp(172px,46dvh,206px);--radio-portrait-size:clamp(82px,25dvh,128px)}
+  .radio-card {padding:10px}
+  .radio-heading h2 {font-size:18px}
   .radio-badge {width:38px;height:38px}
   .radio-message {font-size:18px}
 }

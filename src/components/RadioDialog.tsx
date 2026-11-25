@@ -1,6 +1,6 @@
-import { AlertTriangle, ArrowRight, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import { gameTime } from '../../supabase/functions/_shared/config.ts'
 import portraitImage from '../assets/character-portraits.png?url'
 import { portraits, portraitSheet, speakerIcons } from '../story/portraits.config.ts'
@@ -23,15 +23,17 @@ export function RadioPortrait({speaker}:{speaker:Speaker}) {
   return <span className="radio-portrait" style={style} aria-hidden="true"/>
 }
 
-export function RadioDialog({speaker,second,pages,close,actions,title,anchored=false,actionRequired=false,lastLabel='Закрыть',onReady}:{
-  speaker:Speaker;second:number;pages:readonly string[];close:()=>void;actions?:ReactNode
-  title?:string;anchored?:boolean;actionRequired?:boolean;lastLabel?:string;onReady?:()=>void
+export function RadioDialog({speaker,second,pages,close,title,anchored=false,actionRequired=false,hasNext=false,onReady}:{
+  speaker:Speaker;second:number;pages:readonly string[];close:()=>void
+  title?:string;anchored?:boolean;actionRequired?:boolean;hasNext?:boolean;onReady?:()=>void
 }) {
   const ref=useRef<HTMLDialogElement>(null)
   const nextButton=useRef<HTMLButtonElement>(null)
   const id=useId()
   const [page,setPage]=useState(0)
+  const message=useRef<HTMLDivElement>(null)
   const last=page===pages.length-1
+  const continues=!last||hasNext
   const character=characters[speaker]
   const hostile=speaker==='grinch'
   const Icon=hostile?AlertTriangle:speakerIcons[speaker]
@@ -45,32 +47,32 @@ export function RadioDialog({speaker,second,pages,close,actions,title,anchored=f
   const label='Сообщение · '+character.name
   const className='radio-dialog'+(hostile?' radio-intrusion':'')
   const card=<div className="radio-card">
-      <RadioPortrait speaker={speaker}/>
+      <div className="radio-card-portrait"><RadioPortrait speaker={speaker}/></div>
       {hostile&&<span className="radio-interference" aria-hidden="true"/>}
       <header className="radio-heading">
         <span className="radio-badge"><Icon aria-hidden="true"/></span>
         <div><h2>{character.name}</h2><p>{hostile?'Внешняя угроза':character.role}</p></div>
         <time>{gameTime(second)}</time>
       </header>
-      <div className="radio-message" id={id} aria-live="polite">
+      <div className="radio-message" ref={message} id={id} aria-live="polite">
         {title&&<p className="radio-subject">{title}</p>}
         <p>{pages[page]}</p>
       </div>
       <footer className="radio-footer">
-        {actions}
         {pages.length>1&&<span className="radio-page">{page+1} / {pages.length}</span>}
         {(!actionRequired||!last)&&<button ref={nextButton} type="button" className="primary radio-next" onClick={()=>{
           if(last) close()
           else {
+            if(message.current) message.current.scrollTop=0
             setPage(page+1)
             if(page+1===pages.length-1) onReady?.()
           }
-        }}>{last?lastLabel:'Далее'}{last&&lastLabel==='Закрыть'?<X size={19}/>:<ArrowRight size={21}/>}</button>}
+        }}>{continues?<>Далее <ArrowRight size={19}/></>:'Закрыть'}</button>}
       </footer>
     </div>
   if (anchored) return <section className={className+' guide-radio'} role="dialog" aria-label={label} aria-describedby={id}>{card}</section>
   return <dialog ref={ref} className={className} aria-label={label} aria-describedby={id}
-    onCancel={event=>{event.preventDefault();if (last) close()}}>
+    onCancel={event=>{event.preventDefault();if (!continues&&!actionRequired) close()}}>
     {card}
   </dialog>
 }

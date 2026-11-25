@@ -2,7 +2,15 @@ import type { Locator, Page } from '@playwright/test'
 
 export async function beginShift(page:Page) {
   await introduction(page)
-  await page.getByRole('button',{name:'Скрыть подсказки'}).click()
+  await finishGuideFixture(page)
+}
+
+// Tests focused on the open board need a fresh, zero-turn session after orientation.
+export async function finishGuideFixture(page:Page) {
+  await page.evaluate(async moduleUrl=>{
+    const {useSession}=await import(moduleUrl)
+    useSession.getState().endGuide()
+  },'/src/services/session.ts')
 }
 
 export async function openShift(page:Page) {

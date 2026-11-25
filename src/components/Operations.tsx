@@ -58,12 +58,14 @@ const options = (game:Game) => locations.map(({id,name}) => <option value={id} k
 export function Transfer({game,id,send}: {game:Game;id:RegionId;send:(action:Directive) => boolean}) {
   const [from,setFrom] = useState<Location>(id === 'na' ? 'eu' : 'na')
   const [to,setTo] = useState<Location>('base')
-  return <div className="operations-list" data-guide-target="transfer-block">
-    <h3><Compass size={16}/> Перевод экипажей</h3>
-    <div className="transfer">
-      <label>Откуда<select value={from} onChange={event=>setFrom(event.target.value as Location)}>{options(game)}</select></label>
-      <button type="button" className="secondary" data-guide-target="crew-transfer" disabled={!game.actionPoints || from===id || !crewAt(game,from).length}
-        onClick={()=>send({type:'move',from,to:id})}>Перевести сюда <ArrowRight size={15}/></button>
+  return <div className="operations-list">
+    <div className="operations-list" data-guide-target="transfer-block">
+      <h3><Compass size={16}/> Перевод экипажей</h3>
+      <div className="transfer">
+        <label>Откуда<select value={from} onChange={event=>setFrom(event.target.value as Location)}>{options(game)}</select></label>
+        <button type="button" className="secondary" data-guide-target="crew-transfer" disabled={!game.actionPoints || from===id || !crewAt(game,from).length}
+          onClick={()=>send({type:'move',from,to:id})}>Перевести сюда <ArrowRight size={15}/></button>
+      </div>
     </div>
     <div className="transfer">
       <label>Куда<select value={to} onChange={event=>setTo(event.target.value as Location)}>{options(game)}</select></label>

@@ -3,7 +3,7 @@ import {
   Crosshair, Factory, Gift, ListFilter, MapPin, MessageSquareText, Package, Radio, RotateCcw,
   Settings2, Shield, Snowflake, SquareActivity, Truck, UsersRound, Wrench,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { gameTime, REGIONS, RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
 import { crewAt, progress, productionRate, regionName, turnNumber } from '../../supabase/functions/_shared/engine.ts'
@@ -25,9 +25,23 @@ import type { Dispatch } from '../story/communications.ts'
 import { situation } from '../story/situation.ts'
 import { atmosphereRules, characters, departments, world } from '../story/world.config.ts'
 import { guideCues, welcome } from '../story/guide.config.ts'
-import { chapterLines } from '../story/communications.config.ts'
 
 type Tool = keyof typeof departments
+const turnAnimationMs=1000
+
+function TurnClock({running,onClick}:{running:boolean;onClick:()=>void}) {
+  return <button type="button" className="primary end-turn" data-guide-target="end-turn" data-running={running||undefined}
+    aria-label="Завершить ход" title="Завершить ход" disabled={running} onClick={onClick}>
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
+      {Array.from({length:12},(_,index)=><path key={index} d={index%3===0?'M16 2.5v3.5':'M16 3v1.7'}
+        transform={'rotate('+(30*index)+' 16 16)'} strokeWidth={index%3===0?1.8:1.2}/>)}
+      <g className="turn-clock-hands" strokeWidth="2">
+        <path d="M16 9v7l5 3"/>
+        <circle cx="16" cy="16" r="1" fill="currentColor"/>
+      </g>
+    </svg>
+  </button>
+}
 
 function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
   const ready = REGIONS.reduce((sum,region)=>sum + crewAt(game,region.id).length,0)
@@ -104,7 +118,7 @@ function Journal({game,dispatches,read}:{game:Game;dispatches:readonly Dispatch[
 
 export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,dismissIncoming}: {
   onHome:()=>void;onRestart:()=>void;motionEnabled:boolean;dispatches:readonly Dispatch[]
-  incoming?:Dispatch;dismissIncoming:()=>void
+  incoming:readonly Dispatch[];dismissIncoming:()=>void
 }) {
   const current = useSession(state=>state.current)!
   const {game,ranked,guiding} = current
@@ -115,9 +129,12 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
   const [guideIndex,setGuideIndex] = useState(-1)
   const [notice,setNotice] = useState('')
   const [reading,setReading] = useState<Dispatch | null>(null)
+  const [advancing,setAdvancing]=useState(false)
+  const turnTimer=useRef<number|undefined>(undefined)
+  useEffect(()=>()=>window.clearTimeout(turnTimer.current),[])
   const cue=guiding?guideCues[guideIndex]:undefined
   const guide=cue?.id
-  const message=guiding?undefined:reading??incoming
+  const message=guiding?undefined:reading??incoming[0]
   const total = progress(game)
   const view=situation(game)
   const {chapter,pressure}=view
@@ -156,12 +173,20 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
     return true
   }
   function endTurn() {
-    if(guiding&&guide!=='endFirst'&&guide!=='endSecond') return
-    const error = useSession.getState().directive({type:'endTurn'})
-    if (error) {setNotice(storyCopy(error));return}
-    setNotice('')
-    if (guide==='endSecond'&&!game.incidents.some(item=>item.template==='navigation'&&item.region==='oc')) finishGuide(false)
-    else if(guiding) advance()
+    if(turnTimer.current!==undefined||(guiding&&guide!=='endFirst'&&guide!=='endSecond')) return
+    function completeTurn() {
+      turnTimer.current=undefined
+      setAdvancing(false)
+      const error = useSession.getState().directive({type:'endTurn'})
+      if (error) {setNotice(storyCopy(error));return}
+      setNotice('')
+      if (guide==='endSecond'&&!game.incidents.some(item=>item.template==='navigation'&&item.region==='oc')) finishGuide(false)
+      else if(guiding) advance()
+    }
+    if (motionEnabled) {
+      setAdvancing(true)
+      turnTimer.current=window.setTimeout(completeTurn,turnAnimationMs)
+    } else completeTurn()
   }
   const closeTools = () => {setTool(null);setRegion(null);setNotice('')}
   function advance() {
@@ -172,14 +197,11 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
     useProfile.getState().finishGuide(completed)
     useSession.getState().endGuide()
   }
-  const rudolph=guide==='rudolphFirst'&&(dispatches.find(item=>item.speaker==='rudolph'&&item.second===game.second)?.text
-    ??chapterLines.departure.calm[0]({game,view}))
-  const guidance=cue&&<GameGuide key={guide} cue={rudolph?{...cue,pages:[rudolph]}:cue} second={game.second}
-    targetKey={guide==='boost'?lastRegion:undefined} advance={advance}
-    skip={guideIndex>=2?()=>finishGuide(false):undefined}/>
+  const guidance=cue&&<GameGuide key={guide} cue={cue} second={game.second}
+    targetKey={guide==='boost'?lastRegion:undefined} advance={advance} hasNext={guideIndex+1<guideCues.length}/>
 
   return <main className="game-shell" data-guiding={guiding?'yes':undefined} data-chapter={chapter.id} data-under-pressure={pressure>=atmosphereRules.alertPressure?'yes':'no'}>
-    <div className="game-chrome">
+    <div className="game-chrome" inert={advancing}>
       <div className="game-mode"><button type="button" className="text-button" onClick={()=>setDialog('leave')}><ArrowLeft size={15}/>В меню</button>
         <span><i/>Рейтинговая смена{!ranked?' · Без публикации':''}</span></div>
       <div className="game-controls">
@@ -199,9 +221,9 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
         <div className="timeline-hours">{Array.from({length:7},(_,hour)=><time key={hour}>{gameTime(hour*60)}</time>)}</div>
       </div>
       </div>
-      <button type="button" className="primary end-turn" data-guide-target="end-turn" onClick={endTurn}>Завершить ход <ArrowRight size={17}/></button>
+      <TurnClock running={advancing} onClick={endTurn}/>
     </div>
-    <div className="mission-header panel">
+    <div className="mission-header panel" inert={advancing}>
       <div className="mission-progress" data-guide-target="plan"><small><span className="plan-label"><Crosshair size={13}/> ВЫПОЛНЕНИЕ ПЛАНА</span><span className="plan-short">ПЛАН</span><b>{pct(total.rate,1)}</b></small>
         <div className="progress-track" role="progressbar" aria-label="Выполнение плана" aria-valuenow={Math.round(total.rate*100)}><i style={{width:(total.rate*100)+'%'}}/></div></div>
       <div className="mission-metric"><Gift size={18}/><div><small>ДОСТАВЛЕНО</small><strong key={total.delivered} className="counter-change">{number(total.delivered)} <em>/ {number(total.orders)}</em></strong></div></div>
@@ -210,9 +232,10 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
         onClick={()=>document.getElementById('incident-feed')?.focus()}><AlertTriangle size={18}/><span><small>ДОНЕСЕНИЯ</small><strong>{game.incidents.length}</strong>{due>0&&<small className="incident-due">Истекают · {due}</small>}</span></button>
     </div>
     </div>
-    <div className="ops-grid">
+    <div className="ops-grid" inert={advancing}>
       <ResourcePanel game={game} open={openTool}/>
-      <div className="map-column"><WorldMap game={game} selected={region ?? lastRegion} onSelect={select} animated={motionEnabled}/>
+      <div className="map-column"><WorldMap game={game} selected={region ?? lastRegion} onSelect={select} animated={motionEnabled}
+        trainingForecast={guiding&&game.second===0}/>
         <div className="compact-regions" data-guide-target="compact-regions">{REGIONS.map(item=><button key={item.id} type="button" className="secondary" data-guide-target={item.id==='eu'?'europe':undefined} onClick={()=>select(item.id)}>{item.short}</button>)}</div>
         <Journal game={game} dispatches={dispatches} read={setReading}/></div>
       <IncidentFeed game={game} send={send} read={setReading} opening={guiding?opening?.id:undefined}/>
@@ -221,7 +244,7 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
       <div className="welcome-copy"><p><strong>{welcome.date}</strong></p>
         {welcome.paragraphs.map(paragraph=><p key={paragraph}>{paragraph}</p>)}
         <p><strong>{welcome.signoff}</strong></p></div>
-      <div className="button-row"><button type="button" className="primary" onClick={advance}>Далее <ArrowRight size={17}/></button></div>
+      <div className="button-row welcome-actions"><button type="button" className="primary" onClick={advance}>Далее <ArrowRight size={17}/></button></div>
     </Modal>}
     {!inline&&guidance}
     {notice && !tool && !region && <div role="alert" className="toast error">{notice}</div>}
@@ -246,6 +269,6 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
         <button type="button" className="primary" onClick={dialog==='leave'?onHome:onRestart}><CheckCircle2 size={16}/> {dialog==='leave'?'Выйти':'Перезапустить'}</button></div></>}
     </Modal>}
     {message&&<RadioDialog key={message.id} speaker={message.speaker} second={message.second} title={message.title}
-      pages={radioPages(message.text)} close={reading?()=>setReading(null):dismissIncoming}/>}
+      pages={radioPages(message.text)} close={reading?()=>setReading(null):dismissIncoming} hasNext={!reading&&incoming.length>1}/>}
   </main>
 }

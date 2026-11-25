@@ -144,7 +144,7 @@ export function App() {
   const inGame = screen==='game'
   const openPage = screen==='menu'?<Menu navigate={navigate} start={()=>void start()} busy={busy} error={error}/>:
     inGame?<GameScreen key={sessionId} onHome={home} onRestart={()=>void start()}
-      motionEnabled={animated} dispatches={dispatches} incoming={incoming[0]} dismissIncoming={()=>setIncoming(queue=>queue.slice(1))}/>:
+      motionEnabled={animated} dispatches={dispatches} incoming={incoming} dismissIncoming={()=>setIncoming(queue=>queue.slice(1))}/>:
     screen==='blackout' && game?<BlackoutScreen game={game} report={finishBlackout} animated={animated}/>:
     screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')} motionEnabled={animated}
       showEnding={!endingRead} dismissEnding={()=>setEndingRead(true)}/>:
@@ -162,7 +162,7 @@ export function App() {
         <div className="app-status"><span className={screen==='blackout'?'signal-weak':undefined}><Radio size={15}/>{screen==='blackout'?blackout.signal:'СВЯЗЬ УСТАНОВЛЕНА'}</span><SoundButton/></div>
       </div></header>}
       {audioError&&<div className="audio-warning" role="status"><Snowflake size={14}/> Звуковое устройство недоступно. <button type="button" className="text-button" onClick={()=>unlockAudio()}>Повторить</button></div>}
-      <motion.div key={screen} initial={animated?{opacity:0,y:5}:false} animate={{opacity:1,y:0}} transition={{duration:.23}}>
+      <motion.div key={screen} data-screen={screen} initial={animated?{opacity:0,y:5}:false} animate={{opacity:1,y:0}} transition={{duration:.23}}>
         {openPage}
       </motion.div>
     </div>

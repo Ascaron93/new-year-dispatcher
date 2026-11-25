@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { introduction, pages } from './helpers.ts'
+import { finishGuideFixture, introduction, pages } from './helpers.ts'
 
 test('игра на экране шириной 393 пикселя без горизонтальной прокрутки',async({page},testInfo)=>{
   await page.setViewportSize({width:393,height:851})
@@ -7,16 +7,15 @@ test('игра на экране шириной 393 пикселя без гор
   await expect(page.getByRole('heading',{name:/Новогодний диспетчер/})).toBeVisible()
   if(process.env.QA_SCREENSHOTS&&testInfo.project.name==='mobile') await page.screenshot({path:'.tools/mobile.png',animations:'disabled',fullPage:true})
   await introduction(page)
-  await pages(page,2)
-  await page.locator('.radio-dialog').getByRole('button',{name:'Закрыть'}).click()
+  await pages(page,3)
   await expect(page.getByRole('heading',{name:'Глобальная система наблюдения'})).toBeVisible()
-  await pages(page,1)
-  await page.locator('.radio-dialog').getByRole('button',{name:'Закрыть'}).click()
+  await pages(page,2)
   await pages(page,2)
   await expect(page.locator('.guide-spotlight rect')).toHaveCount(2)
   await page.getByRole('button',{name:'Европа',exact:true}).click()
   await expect(page.locator('.radio-dialog')).toContainText('перебросить его в Европу')
-  await page.getByRole('button',{name:'Скрыть подсказки'}).click()
+  await expect(page.getByRole('button',{name:'Скрыть подсказки'})).toHaveCount(0)
+  await finishGuideFixture(page)
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button',{name:'Закрыть'}).click()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(393)

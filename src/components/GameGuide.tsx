@@ -5,8 +5,8 @@ import type { GuideCue } from '../story/guide.config.ts'
 type Hole={x:number;y:number;width:number;height:number}
 const focusable='button:not(:disabled),select:not(:disabled),input:not(:disabled),[tabindex="0"]'
 
-export function GameGuide({cue,second,advance,skip,targetKey}:{
-  cue:GuideCue;second:number;advance:()=>void;skip?:()=>void;targetKey?:string
+export function GameGuide({cue,second,advance,hasNext,targetKey}:{
+  cue:GuideCue;second:number;advance:()=>void;hasNext:boolean;targetKey?:string
 }) {
   const [ready,setReady]=useState(cue.pages.length===1)
   const [holes,setHoles]=useState<Hole[]>([])
@@ -25,7 +25,7 @@ export function GameGuide({cue,second,advance,skip,targetKey}:{
     const firstControl=()=>controls.map(element=>element.matches(focusable)?element:element.querySelector<HTMLElement>(focusable))
       .filter(element=>element?.getClientRects().length).at(0)
     const update=()=>{
-      tool?.style.setProperty('--guide-radio-height',radio.getBoundingClientRect().height+'px')
+      tool?.style.setProperty('--guide-radio-height',radio.offsetHeight+'px')
       const clipping=tool?.querySelector('.guide-tool-scroll')?.getBoundingClientRect()
       setHoles(anchors.flatMap(element=>{
         const rect=element.getBoundingClientRect()
@@ -42,9 +42,10 @@ export function GameGuide({cue,second,advance,skip,targetKey}:{
       const target=tool&&cue.id==='boost'?anchors[0]:firstControl()??anchors[0]
       if (target) {
         const box=target.getBoundingClientRect()
-        if (box.bottom>radio.getBoundingClientRect().top-12 || box.top<70) {
+        const radioTop=window.innerHeight-radio.offsetHeight-parseFloat(getComputedStyle(radio).bottom)
+        if (box.bottom>radioTop-(tool?68:12) || box.top<70) {
           if (tool || (target!==anchors[0]&&cue.id!=='map')) target.scrollIntoView({block:'center'})
-          else if (box.top>=70 || box.bottom>radio.getBoundingClientRect().top) target.scrollIntoView({block:'start'})
+          else if (box.top>=70 || box.bottom>radioTop) target.scrollIntoView({block:'start'})
         }
         if (ready) firstControl()?.focus({preventScroll:true})
       }
@@ -95,7 +96,6 @@ export function GameGuide({cue,second,advance,skip,targetKey}:{
       {holes.map((hole,index)=><rect key={index} {...hole} rx={5}/>)}
     </svg>}
     <RadioDialog speaker={cue.speaker} second={second} pages={cue.pages} anchored={!!cue.spotlight}
-      actionRequired={!!cue.controls} onReady={()=>setReady(true)} close={advance} lastLabel={cue.endLabel}
-      actions={skip&&<button type="button" className="text-button" onClick={skip}>Скрыть подсказки</button>}/>
+      actionRequired={!!cue.controls} onReady={()=>setReady(true)} close={advance} hasNext={hasNext}/>
   </>
 }

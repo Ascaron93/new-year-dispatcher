@@ -15,13 +15,14 @@ const base = [483,45]
 const route = (x: number,y: number) => 'M ' + base.join(' ') + ' Q ' + ((base[0]+x)/2) + ' ' + (Math.min(base[1],y)-68) + ' ' + x + ' ' + y
 const legend = [['ok','По плану'],['risk','Риск'],['behind','Отставание'],['critical','Критично'],['complete','Завершено']]
 
-export function WorldMap({game,selected,onSelect,animated,finalSignal=false}: {
-  game:Game;selected:RegionId | null;onSelect?:(id:RegionId) => void;animated:boolean;finalSignal?:boolean
+export function WorldMap({game,selected,onSelect,animated,finalSignal=false,trainingForecast=false}: {
+  game:Game;selected:RegionId | null;onSelect?:(id:RegionId) => void;animated:boolean;finalSignal?:boolean;trainingForecast?:boolean
 }) {
   const syncLost=game.incidents.some(item=>item.template==='server')
   const regions=game.regions.map(region=>{
     const events=game.incidents.filter(item=>item.region===region.id&&catalog[item.template]?.scope==='region')
-    return {region,status:regionStatus(game,region),front:events.some(item=>mapEffects.weather.some(id=>id===item.template)),
+    const status=trainingForecast&&region.id!=='eu'?{key:'ok',label:'По плану'}:regionStatus(game,region)
+    return {region,status,front:events.some(item=>mapEffects.weather.some(id=>id===item.template)),
       weakSignal:syncLost||events.some(item=>mapEffects.disrupted.some(id=>id===item.template)),
       coverage:(region.delivered-region.errors)/region.orders}
   })
