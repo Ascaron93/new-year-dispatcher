@@ -2,6 +2,7 @@ import { Activity, ArrowUpRight, Medal, Search, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Modal, PageHead, SettingsFields } from '../components/ui.tsx'
 import { dateText, number, pct } from '../format.ts'
+import { world } from '../story/world.config.ts'
 import { useProfile } from '../services/profile.ts'
 import { loadPublications, rankingEnabled, readRanking, removePublication, sendResult } from '../services/ranking.ts'
 import type { Ranking } from '../services/ranking.ts'
@@ -38,7 +39,7 @@ export function RankingScreen({back}:{back:()=>void}) {
     } catch (reason) {setStatus(reason instanceof Error?reason.message:'Не удалось отправить результат.')}
     finally {setPublishing(null)}
   }
-  return <main className="page"><PageHead title="Рейтинг игроков" detail="Лучшие результаты пошаговой операции 2027." back={back}/>
+  return <main className="page"><PageHead title="Рейтинг игроков" detail="Лучшие результаты новогодней смены." back={back}/>
     <div className="summary-grid">
       <div className="panel summary-box"><Trophy size={21}/><div><small>Ваш личный рекорд</small><strong>{profile.games?number(profile.best):'—'}</strong></div></div>
       <div className="panel summary-box"><Activity size={21}/><div><small>Опубликованных прохождений</small><strong>{ranking?number(ranking.total):'—'}</strong></div></div>
@@ -51,9 +52,9 @@ export function RankingScreen({back}:{back:()=>void}) {
         </select>
         <label className="check-label"><input type="checkbox" checked={best} onChange={event=>setBest(event.target.checked)}/> Лучший результат по имени</label>
       </div>
-      {pending.map(entry=><div className="publication-row" key={entry.session.id}><p>Операция от {dateText(new Date(entry.session.startedAt).toISOString())}</p><button className="secondary" type="button" disabled={!!publishing} onClick={()=>void publish(entry)}>{publishing===entry.session.id?'Отправляем…':'Опубликовать результат'}</button></div>)}
+      {pending.map(entry=><div className="publication-row" key={entry.session.id}><p>Смена от {dateText(new Date(entry.session.startedAt).toISOString())}</p><button className="secondary" type="button" disabled={!!publishing} onClick={()=>void publish(entry)}>{publishing===entry.session.id?'Отправляем…':'Опубликовать результат'}</button></div>)}
       {status && <p className="form-note info" role="status">{status}</p>}
-      {!rankingEnabled && <div className="empty-page"><Medal size={27}/><strong>Общий рейтинг недоступен</strong><p>Подключите Supabase, чтобы открыть общий рейтинг и рейтинговые операции.</p></div>}
+      {!rankingEnabled && <div className="empty-page"><Medal size={27}/><strong>Общий рейтинг недоступен</strong><p>Подключите Supabase, чтобы открыть общий рейтинг и рейтинговые смены.</p></div>}
       {error && <div className="empty-page" role="alert"><p>{error}</p><button className="secondary" type="button" onClick={()=>setRefresh(value=>value+1)}>Повторить</button></div>}
       {rankingEnabled && !error && !ranking && <div className="empty-page" role="status">Загружаем таблицу…</div>}
       {ranking && !ranking.entries.length && <div className="empty-page"><Medal size={27}/><strong>Результатов пока нет</strong><p>{search?'Попробуйте другое имя.':'Первый опубликованный результат появится здесь.'}</p></div>}
@@ -68,16 +69,16 @@ export function RankingScreen({back}:{back:()=>void}) {
 export function StatsScreen({back}:{back:()=>void}) {
   const profile = useProfile()
   const [confirm,setConfirm] = useState(false)
-  return <main className="page"><PageHead title="Личная статистика" detail="Итоги операций в этом браузере." back={back}/>
+  return <main className="page"><PageHead title="Личная статистика" detail="Итоги смен в этом браузере." back={back}/>
     <div className="summary-grid">{[['Прохождений',profile.games],['Лучший результат',profile.best],['Средний результат',profile.games?profile.points/profile.games:0]].map(([label,value])=>
       <div className="panel summary-box" key={label}><Activity size={20}/><div><small>{label}</small><strong>{number(Number(value))}</strong></div></div>)}</div>
-    <section className="panel content-card"><h2>Последние операции</h2>
+    <section className="panel content-card"><h2>Последние смены</h2>
       {profile.history.length ? <div className="table-wrap"><table><thead><tr><th>Дата</th><th>Режим</th><th>Баллы</th><th>Доставка</th><th>Ошибки</th><th>Звание</th></tr></thead>
       <tbody>{profile.history.map(item=><tr key={item.id}><td>{dateText(item.date)}</td><td>{item.mode==='practice'?'Тренировка':'Рейтинг'}</td>
-      <td>{number(item.points)}</td><td>{pct(item.rate,1)}</td><td>{pct(item.errors,1)}</td><td>{item.title}</td></tr>)}</tbody></table></div> : <p className="muted">Завершите первую операцию, чтобы увидеть результат.</p>}
+      <td>{number(item.points)}</td><td>{pct(item.rate,1)}</td><td>{pct(item.errors,1)}</td><td>{item.title}</td></tr>)}</tbody></table></div> : <p className="muted">Завершите первую смену, чтобы увидеть результат.</p>}
     </section>
     <section className="panel content-card"><h2>Управленческие звания</h2>
-      {profile.titles.length?<div className="title-list">{profile.titles.map(title=><span key={title}><Medal size={15}/>{title}</span>)}</div>:<p className="muted">Звания начисляются по итогам операций.</p>}
+      {profile.titles.length?<div className="title-list">{profile.titles.map(title=><span key={title}><Medal size={15}/>{title}</span>)}</div>:<p className="muted">Звания начисляются по итогам смен.</p>}
       <p className="muted">Обучение {profile.tutorial?'пройдено':'ещё не пройдено'}.</p>
       <button type="button" className="secondary" disabled={!profile.games && !profile.history.length} onClick={()=>setConfirm(true)}>Очистить статистику</button>
     </section>
@@ -93,8 +94,9 @@ export function SettingsScreen({back}:{back:()=>void}) {
 export function AboutScreen({back}:{back:()=>void}) {
   const author = import.meta.env.VITE_GAME_AUTHOR?.trim()
   return <main className="page narrow"><PageHead title="Об игре" back={back}/>
-    <section className="panel content-card"><h2>Новогодний диспетчер · Операция 2027</h2>
+    <section className="panel content-card"><h2>{world.title}</h2>
     <p>Пошаговая стратегия о последней рабочей смене года. Доставьте подарки по всему миру за 24 хода.</p>
+    <p>Северный контур объединяет мастерские, ангары, метеостанции, магические узлы и региональные представительства. В новогоднюю ночь их координирует главный диспетчер.</p>
     <p className="muted">В меню звучит Global Map Christmas, на карте — Strategic Silence. У успешного финала своя тема Sleigh Bells &amp; Fireflies, у неудачного — The Final Bell. Геоданные карты — Natural Earth.</p>
     <p className="muted">Автор проекта · {author || 'имя не указано'}</p>
     <a className="text-button" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Лицензия геоданных <ArrowUpRight size={15}/></a></section>

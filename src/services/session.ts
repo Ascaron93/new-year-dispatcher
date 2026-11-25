@@ -46,7 +46,7 @@ export const useSession = create<SessionStore>((set,get) => ({
   },
   directive: action => {
     const current = get().current
-    if (!current) return 'Операция завершена.'
+    if (!current) return 'Смена завершена.'
     const {game} = current
     const error = act(game,action)
     if (error) return error

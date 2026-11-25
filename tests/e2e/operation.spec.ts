@@ -1,19 +1,63 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
+import { beginShift } from './helpers.ts'
 
 const endTurn = (page:Page) => page.getByRole('button',{name:'Завершить ход',exact:true})
 
 async function finish(page:Page,remaining = TOTAL_TURNS) {
   for(let i=0;i<remaining;i++) await endTurn(page).click()
+  const skip=page.getByRole('button',{name:'К итоговому докладу'})
+  if (await skip.isVisible()) await skip.click()
 }
+
+test('брифинг открывается до первого хода и допускает запуск после последней реплики',async({page},testInfo)=>{
+  await page.goto('/')
+  await page.clock.install()
+  await page.getByRole('button',{name:'Начать смену',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Ночь начинается здесь'})).toBeVisible()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Пропустить брифинг'})).toBeVisible()
+  if(process.env.QA_SCREENSHOTS&&testInfo.project.name==='chromium') await page.screenshot({path:'.tools/briefing.png',animations:'disabled'})
+  await page.getByText('Весь брифинг',{exact:true}).click()
+  await expect(page.getByText('Не заставляйте их ждать.',{exact:true})).toBeVisible()
+  await page.getByText('Весь брифинг',{exact:true}).click()
+  await page.clock.fastForward(25000)
+  await page.getByRole('button',{name:'Принять командование'}).click()
+  await expect(page.getByLabel('Ход 1 из 24')).toBeVisible()
+  await expect(page.locator('.mission-time strong')).toHaveText('18:00')
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','0')
+  await expect(page.locator('.map-city-lights circle[data-lit=yes]')).toHaveCount(0)
+})
+
+test('при катастрофе звучит последняя реплика, затем открывается итоговый доклад',async({page},testInfo)=>{
+  await page.goto('/')
+  await page.clock.install()
+  await beginShift(page)
+  await page.evaluate(async ({moduleUrl,lastTurn})=>{
+    const {useSession}=await import(moduleUrl)
+    const {game}=useSession.getState().current
+    game.second=lastTurn
+    game.nextIncident=Infinity
+  },{moduleUrl:'/src/services/session.ts',lastTurn:RULES.duration-RULES.turnMinutes})
+  await endTurn(page).click()
+  await expect(page.getByText('ПОТЕРЯ СВЯЗИ',{exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'К итоговому докладу'})).toBeVisible()
+  await page.clock.fastForward(2700)
+  await expect(page.getByRole('heading',{name:'Год без чуда'})).toBeVisible()
+  await expect(page.getByText(/никогда не думал, что услышу эту тишину/)).toBeVisible()
+  if(process.env.QA_SCREENSHOTS&&testInfo.project.name==='chromium') await page.screenshot({path:'.tools/blackout.png',animations:'disabled'})
+  await page.clock.fastForward(3800)
+  await expect(page.getByRole('heading',{name:'Итоговый доклад'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Год без чуда'})).toBeVisible()
+})
 
 test('подсказки сопровождают первые ходы и сохраняют решения в той же партии',async({page})=>{
   await page.goto('/')
   const guideOption=page.getByRole('checkbox',{name:'Подсказки в начале игры'})
   await expect(guideOption).toBeChecked()
   await expect(page.getByRole('button',{name:/^Обучение/})).toHaveCount(0)
-  await page.getByRole('button',{name:'Начать операцию'}).click()
+  await beginShift(page)
   const guide=page.getByRole('complementary',{name:'Подсказка по игре'})
   await expect(guide).toContainText('Ваши первые распоряжения')
   await expect(page.locator('[data-guide-current]')).toHaveAttribute('data-guide-target','actions')
@@ -44,7 +88,7 @@ test('подсказки сопровождают первые ходы и со�
   const turn=await page.locator('.mission-clock strong').innerText()
   await page.locator('.incident-card').filter({has:page.locator('[data-guide-current]')}).getByRole('button').first().click()
   const delivered=await page.getByRole('progressbar').getAttribute('aria-valuenow')
-  await page.getByRole('button',{name:'Продолжить операцию'}).click()
+  await page.getByRole('button',{name:'Продолжить смену'}).click()
   await expect(guide).toHaveCount(0)
   await expect(page.locator('.mission-clock strong')).toHaveText(turn)
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow',delivered!)
@@ -55,7 +99,7 @@ test('подсказки сопровождают первые ходы и со�
   await expect(page.getByText('Обучение пройдено.')).toBeVisible()
   await page.getByRole('button',{name:'Назад'}).click()
   await guideOption.check()
-  await page.getByRole('button',{name:'Начать операцию'}).click()
+  await beginShift(page)
   await expect(guide).toContainText('Ваши первые распоряжения')
 })
 
@@ -64,8 +108,8 @@ test('время ждёт игрока, лимит действий обновл
   await page.goto('/')
   await page.clock.install()
   await page.getByRole('checkbox',{name:'Подсказки в начале игры'}).uncheck()
-  await page.getByRole('button',{name:'Начать операцию'}).click()
-  await expect(page.getByRole('heading',{name:'Карта операции'})).toBeVisible()
+  await beginShift(page)
+  await expect(page.getByRole('heading',{name:'Глобальная система наблюдения'})).toBeVisible()
   await page.clock.fastForward(600000)
   await expect(page.getByLabel('Ход 1 из 24')).toBeVisible()
   await expect(page.locator('.mission-time strong')).toHaveText('18:00')
@@ -80,12 +124,12 @@ test('время ждёт игрока, лимит действий обновл
   await expect(page.locator('.mission-time strong')).toHaveText('18:15')
   await expect(page.getByRole('status')).toHaveText('Действия 3 / 3')
   await finish(page,TOTAL_TURNS-1)
-  await expect(page.getByRole('heading',{name:'Итоговый отчёт'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Итоговый доклад'})).toBeVisible()
   await expect(page.locator('.report-hero')).toHaveCSS('opacity','1')
   await expect(page.getByRole('img',{name:'График · Доставка'})).toBeVisible()
   const download=page.waitForEvent('download')
   await page.getByRole('button',{name:'Скачать изображение'}).click()
-  expect((await download).suggestedFilename()).toBe('operation-2027-result.png')
+  expect((await download).suggestedFilename()).toBe('north-pole-2027-report.png')
   await page.getByRole('button',{name:'Начать новую игру'}).click()
   await page.getByRole('button',{name:/Личная статистика/}).click()
   await expect(page.locator('tbody tr')).toHaveCount(1)
@@ -93,20 +137,20 @@ test('время ждёт игрока, лимит действий обновл
   await page.getByRole('button',{name:'Отмена'}).click()
   await expect(page.locator('tbody tr')).toHaveCount(1)
   await page.getByRole('button',{name:'Назад'}).click()
-  await page.getByRole('button',{name:'Начать операцию'}).click()
+  await beginShift(page)
   await page.getByRole('button',{name:'Перезапуск'}).click()
   await page.getByRole('dialog').getByRole('button',{name:'Перезапустить'}).click()
-  await expect(page.getByRole('heading',{name:'Карта операции'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Глобальная система наблюдения'})).toBeVisible()
 })
 
-test('рейтинговая операция, явная публикация и повторная загрузка таблицы',async({page,browser})=>{
+test('рейтинговая смена, явная публикация и повторная загрузка таблицы',async({page,browser})=>{
   await page.goto('/')
   await page.getByLabel('Игровое имя').fill('Снежный дозор')
   await page.getByRole('button',{name:'В рейтинг'}).click()
   const started=page.waitForResponse(res=>res.url().endsWith('/functions/v1/operation')&&res.request().postDataJSON().kind==='start')
-  await page.getByRole('button',{name:'Начать операцию'}).click()
+  await beginShift(page)
   expect((await started).ok()).toBe(true)
-  await expect(page.getByText('Рейтинговая операция',{exact:true})).toBeVisible()
+  await expect(page.getByText('Рейтинговая смена',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Показать карту'}).click()
   await page.getByRole('button',{name:/^Европа,/}).click()
   await page.getByRole('button',{name:'Перевести сюда'}).click()
@@ -148,10 +192,10 @@ test('сбой сети, повреждённое хранилище, звук �
   await page.getByRole('button',{name:/Рейтинг игроков/}).click()
   await expect(page.getByRole('alert')).toContainText('Нет связи с рейтингом')
   await page.getByRole('button',{name:'Назад'}).click()
-  await page.getByRole('button',{name:'Начать операцию'}).click()
+  await beginShift(page)
   await page.reload()
-  await expect(page.getByRole('alert')).toContainText('операция прервана перезагрузкой')
-  await expect(page.getByRole('button',{name:'Начать операцию'})).toBeEnabled()
+  await expect(page.getByRole('alert')).toContainText('смена прервана перезагрузкой')
+  await expect(page.getByRole('button',{name:'Начать смену'})).toBeEnabled()
 })
 
 test('музыка следует за экраном и продолжается в настройках',async({page})=>{
@@ -203,12 +247,14 @@ test('музыка следует за экраном и продолжаетс�
     await page.getByRole('button',{name:'Назад'}).click()
   }
   await page.getByRole('checkbox',{name:'Подсказки в начале игры'}).uncheck()
-  await page.getByRole('button',{name:'Начать операцию'}).click()
+  await page.getByRole('button',{name:'Начать смену',exact:true}).click()
+  await expect.poll(async()=>(await menu())?.paused).toBe(false)
+  await page.getByRole('button',{name:'Пропустить брифинг'}).click()
   await expect.poll(async()=>(await menu())?.paused).toBe(true)
   await expect.poll(map).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await map())?.level??0).toBeCloseTo(.30,2)
   const mapTime=(await map())!.time
-  await page.getByRole('button',{name:'Настройки операции'}).click()
+  await page.getByRole('button',{name:'Настройки смены'}).click()
   const settings=page.getByRole('dialog',{name:'Настройки'})
   await expect(settings).toBeVisible()
   await expect.poll(async()=>(await map())?.time??0).toBeGreaterThan(mapTime+1)
@@ -218,9 +264,9 @@ test('музыка следует за экраном и продолжаетс�
   await expect(page.locator('.mission-time strong')).toHaveText('23:00')
   await expect.poll(async()=>(await map())?.time??0).toBeGreaterThan(mapTime)
   await finish(page,TOTAL_TURNS-20)
-  await expect(page.getByRole('heading',{name:'Итоговый отчёт'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Итоговый доклад'})).toBeVisible()
   await expect.poll(async()=>(await map())?.paused).toBe(true)
-  await expect(page.getByText('ИТОГ ОПЕРАЦИИ',{exact:true})).toBeVisible()
+  await expect(page.getByText('ИТОГ СМЕНЫ',{exact:true})).toBeVisible()
   expect(await victory()).toBeUndefined()
   await expect.poll(defeat).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await defeat())?.time??0).toBeGreaterThan(0)
@@ -228,12 +274,12 @@ test('музыка следует за экраном и продолжаетс�
   await expect.poll(async()=>(await defeat())?.paused).toBe(true)
   await expect.poll(async()=>(await menu())?.paused).toBe(false)
   await page.getByRole('button',{name:'Назад'}).click()
-  await expect(page.getByText('ИТОГ ОПЕРАЦИИ',{exact:true})).toBeVisible()
+  await expect(page.getByText('ИТОГ СМЕНЫ',{exact:true})).toBeVisible()
   await expect.poll(async()=>(await defeat())?.paused).toBe(false)
   await expect.poll(async()=>(await menu())?.paused).toBe(true)
 
   await page.getByRole('button',{name:'Начать новую игру'}).click()
-  await page.getByRole('button',{name:'Начать операцию'}).click()
+  await beginShift(page)
   // Set up a successful final turn to exercise the real report transition.
   await page.evaluate(async ({moduleUrl,lastTurn})=>{
     const {useSession}=await import(moduleUrl)
@@ -244,6 +290,8 @@ test('музыка следует за экраном и продолжаетс�
   },{moduleUrl:'/src/services/session.ts',lastTurn:RULES.duration-RULES.turnMinutes})
   await endTurn(page).click()
   await expect(page.getByText('ЦЕЛЬ ДОСТИГНУТА',{exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Новогоднее чудо'})).toBeVisible()
+  await expect(page.locator('.ending-map .map-city-lights circle[data-lit=yes]')).toHaveCount(48)
   await expect.poll(victory).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await victory())?.time??0).toBeGreaterThan(0)
   await page.getByRole('button',{name:'В главное меню'}).click()

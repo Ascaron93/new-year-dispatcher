@@ -1,8 +1,6 @@
 import { useProfile } from './services/profile.ts'
-import menuMusicUrl from './assets/global-map-christmas.mp3?url'
-import mapMusicUrl from './assets/strategic-silence.mp3?url'
-import victoryMusicUrl from './assets/sleigh-bells-and-fireflies.mp3?url'
-import defeatMusicUrl from './assets/the-final-bell.mp3?url'
+import { recordingByCue, recordings, soundDesign } from './story/music.config.ts'
+import type { RecordingCue } from './story/music.config.ts'
 
 type Instrument = 'piano' | 'bell' | 'strings' | 'bass' | 'drum'
 const pieces = {
@@ -14,18 +12,11 @@ const pieces = {
   loss:{tempo:60,roots:[50,46,48,45],tune:[12,-1,10,-1,7,5,-1,3],drum:false},
 } as const
 type Cue = keyof typeof pieces
-const recordings = {
-  menu: {url:menuMusicUrl,level:1},
-  map: {url:mapMusicUrl,level:.30},
-  victory: {url:victoryMusicUrl,level:1},
-  defeat: {url:defeatMusicUrl,level:1},
-} as const
-type RecordingCue = keyof typeof recordings
 type Recording = {audio:HTMLAudioElement;gain:GainNode;pauseTimer?:number}
 const effects = {
   click:[65],message:[72,76],incident:[64,60],critical:[53,54,53],resolve:[64,69,76],error:[56,51],
   move:[62,66,69],delivery:[67,71,74,79],magic:[74,81,86,88],countdown:[76],midnight:[67,72,76,79,84],
-  victory:[60,64,67,72,76],failure:[60,57,55,48],
+  victory:[60,64,67,72,76],failure:[60,57,55,48],radio:soundDesign.radio,
 } as const
 
 let context: AudioContext | undefined
@@ -39,15 +30,22 @@ let desired: Cue = 'menu'
 let interval: number | undefined
 let activeNotes = 0
 let previousEffect = 0
+let musicSilence = false
 
 function volumes() {
   if (!context || !master || !music || !fx) return
   const {settings} = useProfile.getState()
   master.gain.setTargetAtTime(settings.muted ? 0 : settings.master,context.currentTime,.07)
-  music.gain.setTargetAtTime(settings.music,context.currentTime,.08)
+  music.gain.setTargetAtTime(musicSilence?0:settings.music,context.currentTime,.08)
   fx.gain.setTargetAtTime(settings.effects,context.currentTime,.06)
 }
 useProfile.subscribe((state,prev) => {if (state.settings !== prev.settings) volumes()})
+
+export function setMusicSilence(silent:boolean) {
+  if (musicSilence===silent) return
+  musicSilence=silent
+  volumes()
+}
 
 export async function enableAudio() {
   try {
@@ -91,12 +89,7 @@ export function prepareMapMusic() {
   return ()=>{if(recordingFor(desired)!=='map') fadeRecordingOut('map')}
 }
 
-function recordingFor(cue:Cue): RecordingCue | undefined {
-  if (cue==='menu') return 'menu'
-  if (cue==='win') return 'victory'
-  if (cue==='loss') return 'defeat'
-  if (cue==='start' || cue==='peak' || cue==='final') return 'map'
-}
+const recordingFor=(cue:Cue):RecordingCue=>recordingByCue[cue]
 
 function playRecording(cue:RecordingCue,level:number=recordings[cue].level) {
   if (!context || !music) return
@@ -206,10 +199,10 @@ function schedule() {
 }
 
 export function sound(effect: keyof typeof effects) {
-  if (!context || !fx || context.state !== 'running' || useProfile.getState().settings.muted) return
+  if (!context || !fx || context.state !== 'running' || musicSilence || useProfile.getState().settings.muted) return
   const at = context.currentTime
   if (effect === 'click' && at-previousEffect < .075) return
   previousEffect = at
   effects[effect].forEach((pitch,index) => note(fx!,pitch,at+index*.078,effect==='click'?.15:.48,
-    effect==='click'?.038:.095,effect==='critical'||effect==='error'?'piano':'bell'))
+    effect==='click'||effect==='radio'?.038:.095,effect==='critical'||effect==='error'?'piano':'bell'))
 }

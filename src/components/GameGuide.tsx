@@ -67,7 +67,7 @@ function cueFor(step:GuideStep,game:Game,inline:boolean):Cue {
     case 'finish': return {
       target:'plan',title:'Продолжайте эту смену',
       text:'Стремитесь доставить не менее 95% подарков и удержать ошибки в пределах 3%. Все сделанные распоряжения уже учтены в текущей игре.',
-      button:'Продолжить операцию',
+      button:'Продолжить смену',
     }
   }
 }

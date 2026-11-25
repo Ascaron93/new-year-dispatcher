@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { motion } from 'motion/react'
-import { gameTime, REGIONS, RULES, stageAt, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
+import { gameTime, REGIONS, RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
 import { crewAt, progress, productionRate, regionName, turnNumber } from '../../supabase/functions/_shared/engine.ts'
 import { catalog, consequences, severityName } from '../../supabase/functions/_shared/events.ts'
 import type { Directive, Game, RegionId } from '../../supabase/functions/_shared/types.ts'
@@ -18,9 +18,12 @@ import { number, pct } from '../format.ts'
 import { useSession } from '../services/session.ts'
 import { useProfile } from '../services/profile.ts'
 import { sound } from '../sound.ts'
+import { incidentVoice, radioLog, storyCopy } from '../story/communications.ts'
+import type { Dispatch } from '../story/communications.ts'
+import { situation } from '../story/situation.ts'
+import { atmosphereRules, characters, departments, world } from '../story/world.config.ts'
 
-type Tool = 'transport' | 'elves' | 'budget' | 'magic' | 'morale' | 'integrity' | 'stock'
-const toolTitles:Record<Tool,string> = {transport:'Транспорт',elves:'Распределение эльфов',budget:'Бюджет и снабжение',magic:'Магический контур',morale:'Мораль команды',integrity:'Инфраструктура',stock:'Производство и склад'}
+type Tool = keyof typeof departments
 
 function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
   const ready = REGIONS.reduce((sum,region)=>sum + crewAt(game,region.id).length,0)
@@ -37,7 +40,7 @@ function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
     {key:'integrity',name:'Инфраструктура',value:pct(game.integrity/100),detail:'работоспособность',icon:Factory,color:'cyan',bar:game.integrity},
   ] as const
   return <section className="panel resource-panel">
-    <header className="panel-heading"><div><span className="panel-emblem"><Bolt size={18}/></span><div><h2>Ресурсы</h2><p>Северная база</p></div></div></header>
+    <header className="panel-heading"><div><span className="panel-emblem"><Bolt size={18}/></span><div><h2>Ресурсы</h2><p>{world.location}</p></div></div></header>
     <div className="resource-rows">{rows.map(row=><button type="button" key={row.name} className="resource" data-guide-target={row.key} onClick={()=>open(row.key)}>
       <span className={'resource-icon '+row.color}><row.icon size={17}/></span>
       <span className="resource-data"><span><small>{row.name}</small><strong>{row.value}</strong></span>
@@ -50,20 +53,23 @@ function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
 function IncidentFeed({game,send}:{game:Game;send:(value:Directive)=>boolean}) {
   const [by,setBy] = useState('severity')
   const items = [...game.incidents].sort((a,b)=>by==='time' ? a.deadline-b.deadline : catalog[b.template].severity-catalog[a.template].severity || a.deadline-b.deadline)
-  return <section className="panel incident-panel" id="incident-feed" tabIndex={-1} aria-label="Входящие инциденты">
-    <header className="panel-heading"><div><span className="panel-emblem incident-emblem"><Radio size={18}/></span><div><h2>Инциденты</h2><p>Входящий эфир</p></div></div><span className="incident-count">{items.length}</span></header>
-    <label className="incident-sort"><ListFilter size={14}/><select aria-label="Сортировка инцидентов" value={by} onChange={event=>setBy(event.target.value)}><option value="severity">По критичности</option><option value="time">По сроку решения</option></select></label>
+  return <section className="panel incident-panel" id="incident-feed" tabIndex={-1} aria-label={world.inbox}>
+    <header className="panel-heading"><div><span className="panel-emblem incident-emblem"><Radio size={18}/></span><div><h2>{world.inbox}</h2><p>Канал подразделений</p></div></div><span className="incident-count">{items.length}</span></header>
+    <label className="incident-sort"><ListFilter size={14}/><select aria-label="Сортировка донесений" value={by} onChange={event=>setBy(event.target.value)}><option value="severity">По критичности</option><option value="time">По сроку решения</option></select></label>
     <div className="incident-list">
       {!items.length && <div className="incident-empty"><span><Shield size={27}/></span><strong>Эфир чист</strong><p>Сигналы появятся здесь. Пока проверьте прогноз по регионам.</p></div>}
       {items.map(item=>{
         const event = catalog[item.template]
+        const voice=incidentVoice(game.seed,item)
+        const speaker=characters[voice?.speaker??'command']
         return <motion.article layout="position" className={'incident-card severity-'+event.severity} key={item.id}>
           <div className="incident-meta"><span><i/>{severityName[event.severity]}</span><span><Clock3 size={12}/>{deadlineText(item.deadline-game.second)}</span></div>
-          <h3 data-guide-target={'incident-'+item.id}>{event.title}</h3><p className="incident-place"><MapPin size={12}/>{event.scope==='region' ? regionName(item.region) : 'Северная база'}</p>
-          <p>{event.description}</p><p className="expiry">Без решения · {consequences(event.expire)}</p>
+          <h3 data-guide-target={'incident-'+item.id}>{event.title}</h3><p className="incident-place"><MapPin size={12}/>{event.scope==='region' ? regionName(item.region) : world.location}</p>
+          <p className="dispatch-author"><strong>{speaker.name}</strong><span>{speaker.role}</span><time>{gameTime(item.raised)}</time></p>
+          <p>{voice?.text??storyCopy(event.description)}</p><p className="expiry">Без решения · {consequences(event.expire)}</p>
           <div className="incident-choices">{event.choices.map((choice,index)=><button type="button" key={choice.label}
             onClick={()=>send({type:'resolve',id:item.id,choice:index})} disabled={!game.actionPoints || game.budget<(choice.cash??0) || game.magic<(choice.magic??0)}>
-            <span><strong>{choice.label}</strong><small>{choice.detail}</small></span>
+            <span><strong>{storyCopy(choice.label)}</strong><small>{storyCopy(choice.detail)}</small></span>
             <span className="choice-price">{costText(1,choice.cash,choice.magic)}</span>
           </button>)}</div>
         </motion.article>
@@ -72,18 +78,22 @@ function IncidentFeed({game,send}:{game:Game;send:(value:Directive)=>boolean}) {
   </section>
 }
 
-function Journal({game}:{game:Game}) {
+function Journal({game,dispatches}:{game:Game;dispatches:readonly Dispatch[]}) {
   const [expanded,setExpanded] = useState(false)
   return <section className="panel journal">
-    <header className="panel-heading"><div><span className="panel-emblem"><MessageSquareText size={18}/></span><div><h2>Оперативный журнал</h2><p>Канал диспетчерской</p></div></div>
+    <header className="panel-heading"><div><span className="panel-emblem"><MessageSquareText size={18}/></span><div><h2>{world.journal}</h2><p>Радиопереговоры и распоряжения</p></div></div>
       <button type="button" className="icon-button compact" aria-expanded={expanded} aria-label={expanded?'Свернуть журнал':'Развернуть журнал'} onClick={()=>setExpanded(!expanded)}><ChevronDown size={17}/></button></header>
-    <div className={'journal-log'+(expanded?' expanded':'')} tabIndex={0}>{game.log.slice(0,expanded?60:4).map(item=>
-      <div className={'journal-row '+item.tone} key={item.id}><time>{gameTime(item.second)}</time><b>{item.sender}</b><span>{item.text}</span></div>)}</div>
+    <div className={'journal-log'+(expanded?' expanded':'')} tabIndex={0}>{radioLog(game,dispatches).slice(0,expanded?92:4).map(item=>{
+      const speaker=characters[item.speaker]
+      return <div className={'journal-row '+item.tone} key={item.id}><time>{gameTime(item.second)}</time>
+        <span className="journal-author"><b>{speaker.name}</b><small>{speaker.role}</small></span>
+        <span>{item.tone==='critical'&&<span className="journal-critical-label">Критично · </span>}{item.text}</span></div>
+    })}</div>
   </section>
 }
 
-export function GameScreen({onHome,onRestart,motionEnabled}: {
-  onHome:()=>void;onRestart:(guide:boolean)=>void;motionEnabled:boolean
+export function GameScreen({onHome,onRestart,motionEnabled,dispatches}: {
+  onHome:()=>void;onRestart:(guide:boolean)=>void;motionEnabled:boolean;dispatches:readonly Dispatch[]
 }) {
   const current = useSession(state=>state.current)!
   const {game,mode} = current
@@ -95,7 +105,7 @@ export function GameScreen({onHome,onRestart,motionEnabled}: {
   const [notice,setNotice] = useState('')
   const [lastDelivery,setLastDelivery] = useState<number|null>(null)
   const total = progress(game)
-  const stage = stageAt(game.second)
+  const {chapter,pressure}=situation(game)
   const turn = turnNumber(game)
   const due = game.incidents.filter(item=>item.deadline-game.second<=RULES.turnMinutes).length
 
@@ -106,7 +116,7 @@ export function GameScreen({onHome,onRestart,motionEnabled}: {
   function send(action:Directive) {
     const incidentsBefore = game.incidents.length
     const error = useSession.getState().directive(action)
-    if (error) {setNotice(error);sound('error');return false}
+    if (error) {setNotice(storyCopy(error));sound('error');return false}
     setNotice('')
     if (action.type==='move') sound('move')
     else if (action.type==='operate' && ['boost','teleport','clear','restore','airlift'].includes(action.id)) sound('magic')
@@ -125,7 +135,7 @@ export function GameScreen({onHome,onRestart,motionEnabled}: {
   function endTurn() {
     const before = total.delivered
     const error = useSession.getState().directive({type:'endTurn'})
-    if (error) {setNotice(error);return}
+    if (error) {setNotice(storyCopy(error));return}
     setNotice('');setLastDelivery(progress(game).delivered-before)
     if (guide==='firstTurn') setGuide('elves')
   }
@@ -137,13 +147,13 @@ export function GameScreen({onHome,onRestart,motionEnabled}: {
   const renderGuide = (inline=false) => guide && <GameGuide step={guide} game={game} inline={inline}
     advance={()=>guide==='finish'?finishGuide(true):setGuide('map')} skip={()=>finishGuide(false)}/>
 
-  return <main className="game-shell">
+  return <main className="game-shell" data-chapter={chapter.id} data-under-pressure={pressure>=atmosphereRules.alertPressure?'yes':'no'}>
     <div className="game-chrome">
       <div className="game-mode"><button type="button" className="text-button" onClick={()=>setDialog('leave')}><ArrowLeft size={15}/>В меню</button>
-        <span><i/>{mode==='practice'?'Тренировка':'Рейтинговая операция'}</span></div>
+        <span><i/>{mode==='practice'?'Тренировка':'Рейтинговая смена'}</span></div>
       <div className="game-controls">
         {mode==='practice' && <button type="button" className="icon-button" aria-label="Перезапуск" title="Перезапуск" onClick={()=>setDialog('restart')}><RotateCcw size={16}/></button>}
-        <SoundButton/><button type="button" className="icon-button" aria-label="Настройки операции" title="Настройки" onClick={()=>setDialog('settings')}><Settings2 size={18}/></button>
+        <SoundButton/><button type="button" className="icon-button" aria-label="Настройки смены" title="Настройки" onClick={()=>setDialog('settings')}><Settings2 size={18}/></button>
       </div>
     </div>
     <div className="turn-hud">
@@ -156,20 +166,20 @@ export function GameScreen({onHome,onRestart,motionEnabled}: {
     </div>
     <div className="mission-header panel">
       <div className="mission-clock"><span className="metric-icon"><Clock3 size={23}/></span><div><small>ХОД</small><strong aria-label={'Ход '+turn+' из '+TOTAL_TURNS}>{turn}<em> / {TOTAL_TURNS}</em></strong></div></div>
-      <div className="mission-time"><small>{stage.title}</small><strong>{gameTime(game.second)}</strong></div>
+      <div className="mission-time"><small>{chapter.title}</small><strong>{gameTime(game.second)}</strong></div>
       <div className="mission-progress" data-guide-target="plan"><small><span className="plan-label"><Crosshair size={13}/> ВЫПОЛНЕНИЕ ПЛАНА</span><span className="plan-short">ПЛАН</span><b>{pct(total.rate,1)}</b></small>
         <div className="progress-track" role="progressbar" aria-label="Выполнение плана" aria-valuenow={Math.round(total.rate*100)}><i style={{width:(total.rate*100)+'%'}}/></div></div>
       <div className="mission-metric"><Gift size={18}/><div><small>ДОСТАВЛЕНО</small><strong key={total.delivered} className="counter-change">{number(total.delivered)} <em>/ {number(total.orders)}</em></strong></div></div>
       <div className={'mission-metric'+(total.errorRate>RULES.errorGoal?' red':'')}><SquareActivity size={18}/><div><small>ОШИБКИ</small><strong>{pct(total.errorRate,1)}</strong></div></div>
-      <button type="button" className={'mission-metric incident-jump'+(game.incidents.length?' active':'')} aria-label={'К инцидентам · '+game.incidents.length}
-        onClick={()=>document.getElementById('incident-feed')?.focus()}><AlertTriangle size={18}/><span><small>ИНЦИДЕНТЫ</small><strong>{game.incidents.length}</strong></span></button>
+      <button type="button" className={'mission-metric incident-jump'+(game.incidents.length?' active':'')} aria-label={'К донесениям · '+game.incidents.length}
+        onClick={()=>document.getElementById('incident-feed')?.focus()}><AlertTriangle size={18}/><span><small>ДОНЕСЕНИЯ</small><strong>{game.incidents.length}</strong></span></button>
     </div>
     </div>
     <div className="ops-grid">
       <ResourcePanel game={game} open={value=>{setNotice('');setTool(value)}}/>
       <div className="map-column"><WorldMap game={game} selected={region ?? lastRegion} onSelect={select} animated={motionEnabled}/>
         <div className="compact-regions">{REGIONS.map(item=><button key={item.id} type="button" className="secondary" data-guide-target={item.id==='eu'?'europe':undefined} onClick={()=>select(item.id)}>{item.short}</button>)}</div>
-        <Journal game={game}/></div>
+        <Journal game={game} dispatches={dispatches}/></div>
       <IncidentFeed game={game} send={send}/>
     </div>
     {!region && !tool && !dialog && renderGuide()}
@@ -180,7 +190,7 @@ export function GameScreen({onHome,onRestart,motionEnabled}: {
       <RegionDetails key={region} id={region} game={game} send={send}/>
       {notice && <p className="form-note error" role="alert">{notice}</p>}
     </Modal>}
-    {tool && <Modal title={toolTitles[tool]} close={closeTools}>
+    {tool && <Modal title={departments[tool]} close={closeTools}>
       {((guide==='elves'&&tool==='elves')||(guide==='magic'&&tool==='magic')||(guide==='transfer'&&tool==='transport')) && renderGuide(true)}
       <p className="modal-actions-left">Действия {game.actionPoints} / {RULES.actionsPerTurn}</p>
       {(tool==='transport'||tool==='magic') && <label className="tool-region">Регион<select value={lastRegion} onChange={event=>setLastRegion(event.target.value as RegionId)}>{REGIONS.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
@@ -192,7 +202,7 @@ export function GameScreen({onHome,onRestart,motionEnabled}: {
       {tool==='integrity' && <div className="operations-list"><p className="muted"><Wrench size={14}/> Износ замедляет выпуск и повышает риск поломок.</p><OperationButton game={game} id="maintenance" send={send}/><OperationButton game={game} id="restore" send={send}/></div>}
       {notice && <p className="form-note error" role="alert">{notice}</p>}
     </Modal>}
-    {dialog && <Modal title={dialog==='settings'?'Настройки':dialog==='leave'?'Выйти из операции?':'Перезапустить операцию?'} close={()=>setDialog(null)}>
+    {dialog && <Modal title={dialog==='settings'?'Настройки':dialog==='leave'?'Покинуть смену?':'Начать смену заново?'} close={()=>setDialog(null)}>
       {dialog==='settings'?<SettingsFields/>:<><p className="muted">Текущий результат не сохранится.</p><div className="button-row"><button type="button" className="secondary" onClick={()=>setDialog(null)}>Продолжить игру</button>
         <button type="button" className="primary" onClick={dialog==='leave'?onHome:()=>onRestart(guide!==null)}><CheckCircle2 size={16}/> {dialog==='leave'?'Выйти':'Перезапустить'}</button></div></>}
     </Modal>}
