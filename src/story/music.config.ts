@@ -14,7 +14,7 @@ export type RecordingCue = keyof typeof recordings
 
 export const soundDesign = {
   radio:[78,70],
-  turnClock:{url:turnClockUrl,offset:2,duration:6,fade:2},
+  turnClock:{url:turnClockUrl,offset:2,duration:6,fade:2,level:.5},
 } as const
 
 export const recordingByCue = {

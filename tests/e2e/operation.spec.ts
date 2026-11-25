@@ -70,25 +70,26 @@ test('игра открывается сразу и показывает вст�
 
 test('донесение появляется внизу, смена ждёт прочтения, реплику можно открыть из журнала',async({page},testInfo)=>{
   await page.addInitScript(()=>{
-    type Clip={start:number;offset:number;length:number;ended:boolean;fadeFrom:number;fadeTo:number}
+    type GainPoint={value:number;time:number}
+    type Clip={start:number;offset:number;length:number;ended:boolean;gainPoints:GainPoint[]}
     const playback=window as Window&{turnClip?:Clip}
-    let fadeFrom=0
-    let fadeTo=0
+    const levels=new WeakMap<AudioParam,GainPoint[]>()
+    let gainPoints:GainPoint[]=[]
     const setValue=AudioParam.prototype.setValueAtTime
     AudioParam.prototype.setValueAtTime=function(value,time) {
-      if (value===1) fadeFrom=time
+      levels.set(this,[...(levels.get(this)??[]),{value,time}])
       return setValue.call(this,value,time)
     }
     const linearRamp=AudioParam.prototype.linearRampToValueAtTime
     AudioParam.prototype.linearRampToValueAtTime=function(value,time) {
-      if (value===0) fadeTo=time
+      if (value===0) gainPoints=[...(levels.get(this)??[]),{value,time}]
       return linearRamp.call(this,value,time)
     }
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args:Parameters<typeof start>) {
       const [startTime,offset,length]=args
       if (startTime!==undefined&&offset!==undefined&&length!==undefined) {
-        const clip:Clip={start:startTime,offset,length,ended:false,fadeFrom,fadeTo}
+        const clip:Clip={start:startTime,offset,length,ended:false,gainPoints}
         playback.turnClip=clip
         this.addEventListener('ended',()=>{clip.ended=true},{once:true})
       }
@@ -96,7 +97,7 @@ test('донесение появляется внизу, смена ждёт п
     }
   })
   const currentClip=()=>page.evaluate(()=>(window as Window&{
-    turnClip?:{start:number;offset:number;length:number;ended:boolean;fadeFrom:number;fadeTo:number}
+    turnClip?:{start:number;offset:number;length:number;ended:boolean;gainPoints:{value:number;time:number}[]}
   }).turnClip)
   await page.goto('/')
   await beginShift(page)
@@ -113,8 +114,9 @@ test('донесение появляется внизу, смена ждёт п
   expect(await page.locator('.mission-time strong').innerText()).toBe('00:00')
   await expect.poll(currentClip).toMatchObject({offset:2,length:6,ended:false})
   const clip=(await currentClip())!
-  expect(clip.fadeFrom-clip.start).toBeCloseTo(4)
-  expect(clip.fadeTo-clip.start).toBeCloseTo(6)
+  expect(clip.gainPoints.map(({value,time})=>[value,Math.round((time-clip.start)*1000)])).toEqual([
+    [.5,0],[.5,4000],[0,6000],
+  ])
   const radio=page.getByRole('dialog',{name:'Сообщение · Рудольф'})
   await expect(radio).toBeVisible()
   await expect(radio).toContainText('Командующий флотом')

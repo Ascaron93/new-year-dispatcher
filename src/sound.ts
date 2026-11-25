@@ -105,7 +105,7 @@ export function playTurnClockSound() {
   if (!ctx || !output || ctx.state!=='running' || useProfile.getState().settings.muted) return
   void loadTurnClockSound(ctx).then(buffer=>{
     if (!buffer || ctx.state!=='running' || useProfile.getState().settings.muted) return
-    const {offset,duration,fade}=soundDesign.turnClock
+    const {offset,duration,fade,level}=soundDesign.turnClock
     const length=Math.min(duration,buffer.duration-offset)
     if (length<=0) return
     const start=ctx.currentTime
@@ -115,7 +115,8 @@ export function playTurnClockSound() {
     source.buffer=buffer
     source.connect(gain)
     gain.connect(output)
-    gain.gain.setValueAtTime(1,Math.max(start,end-fade))
+    gain.gain.setValueAtTime(level,start)
+    gain.gain.setValueAtTime(level,Math.max(start,end-fade))
     gain.gain.linearRampToValueAtTime(0,end)
     source.onended=()=>{source.disconnect();gain.disconnect()}
     source.start(start,offset,length)
