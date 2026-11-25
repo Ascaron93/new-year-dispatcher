@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowRight, AudioLines, BookOpen, ChartNoAxesCombined, ChevronRight, Clock3, Globe2, Radio, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
 import { useState } from 'react'
+import { RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
 import { useProfile, playerName } from '../services/profile.ts'
 import { rankingEnabled } from '../services/ranking.ts'
 
@@ -26,7 +27,7 @@ export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => vo
         <div className="hero-kicker"><i/> 31 ДЕКАБРЯ 2026 <span>·</span> ОПЕРАЦИЯ 2027</div>
         <h1>Новогодний<br/>диспетчер<span>.</span></h1>
         <p>Распределяйте экипажи, держите мастерскую в строю и доставьте подарки по всему миру до полуночи.</p>
-        <div className="mission-facts"><span><Clock3 size={15}/> 6 минут</span><span><Globe2 size={15}/> 6 регионов</span><span><Zap size={15}/> В реальном времени</span></div>
+        <div className="mission-facts"><span><Clock3 size={15}/> {TOTAL_TURNS} хода</span><span><Globe2 size={15}/> 6 регионов</span><span><Zap size={15}/> {RULES.actionsPerTurn} действия на ход</span></div>
       </div>
       <form className="briefing" onSubmit={event => {event.preventDefault();setTouched(true);if(!invalid)start(mode==='ranked')}}>
         <div className="brief-title"><span><Radio size={18}/></span><div><h2>Выход на смену</h2><p>31 декабря · 18:00</p></div></div>
@@ -37,8 +38,8 @@ export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => vo
           <button type="button" aria-pressed={mode==='practice'} onClick={() => setMode('practice')}>Тренировка</button>
           <button type="button" aria-pressed={mode==='ranked'} onClick={() => setMode('ranked')}>В рейтинг</button>
         </div>
-        <p className="brief-hint">{mode === 'practice' ? 'Можно играть без имени, с паузой и ускорением.' : rankingEnabled
-          ? 'Имя от 2 до 24 символов. Таймер без пауз.' : 'Для рейтинговой игры требуется подключение Supabase.'}</p>
+        <p className="brief-hint">{mode === 'practice' ? 'Играйте без имени в своём темпе.' : rankingEnabled
+          ? 'Имя от 2 до 24 символов. Публикация после последнего хода.' : 'Для рейтинговой игры требуется подключение Supabase.'}</p>
         {touched && invalid && <p className="form-note error" role="alert">Введите имя из 2–24 букв, цифр или символов . _ -</p>}
         {error && <p className="form-note error" role="alert">{error}</p>}
         <button type="submit" className="primary start-button" disabled={busy}>{busy ? 'Устанавливаем связь…' : 'Начать операцию'} <ArrowRight size={19}/></button>

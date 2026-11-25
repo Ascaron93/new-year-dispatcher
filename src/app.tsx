@@ -28,10 +28,6 @@ export function App() {
   useLayoutEffect(()=>{window.scrollTo(0,0)},[screen])
 
   useEffect(()=>{
-    const update = () => useSession.getState().update()
-    const interval = window.setInterval(update,120)
-    window.addEventListener('focus',update)
-    document.addEventListener('visibilitychange',update)
     const unsubscribe = useSession.subscribe(({current},{current:previous})=>{
       if (!current) return
       if (current.id !== previous?.id) {
@@ -50,7 +46,7 @@ export function App() {
         else if (arrivals.length) sound('incident')
         else if (rows.some(item=>item.sender==='Геоцентр')) sound('delivery')
         else if (rows.some(item=>['Эльф-аналитик','Дед Мороз','Контроль качества'].includes(item.sender))) sound('message')
-        if (game.second>old.second && game.second>=350 && game.second<360) sound('countdown')
+        if (game.second>old.second && game.second===RULES.duration-RULES.turnMinutes) sound('countdown')
       }
       heard.current = {session:current.id,message:last,second:game.second}
       if (game.second>=RULES.duration && current.mode!=='tutorial') {
@@ -60,7 +56,7 @@ export function App() {
         musicFor(good?'win':'loss');setScreen('report')
       } else musicFor(game.second>=300?'final':game.second>=210?'peak':'start')
     })
-    return ()=>{window.clearInterval(interval);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);unsubscribe()}
+    return unsubscribe
   },[])
   function home() {
     useSession.getState().stop();musicFor('menu');setError('');setScreen('menu')

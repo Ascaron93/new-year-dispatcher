@@ -122,7 +122,17 @@ input::placeholder {color:#8298ae}
 .game-mode>span {border-left:1px solid var(--line);padding-left:12px;color:#c1d5e2;font-size:11px}
 .game-mode .text-button {margin-right:4px;font-size:12px}
 .game-controls .icon-button {width:34px;height:34px}
-.speed {min-height:34px;width:59px;padding-right:4px}
+.turn-toolbar {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:15px;margin-bottom:9px;padding:8px 12px}
+.turn-actions {display:flex;align-items:center;gap:8px;color:var(--cyan);white-space:nowrap}
+.turn-actions strong {color:var(--text);font-size:13px}
+.action-slots {display:flex;align-items:center;gap:4px;margin-left:3px}
+.action-slots i {width:16px;height:7px;border-radius:3px;background:#27384b;border:1px solid #3b5168}
+.action-slots .available {background:var(--cyan);border-color:#a5edfc}
+.turn-note {color:var(--muted);font-size:12px}
+.turn-warning {display:flex;align-items:center;gap:5px;text-align:left;padding:0;border:0;background:none;color:var(--gold);font-size:12px;justify-self:start}
+.turn-warning:hover {text-decoration:underline}
+.end-turn {white-space:nowrap}
+.modal-actions-left {margin:3px 0 10px;color:var(--cyan);font-size:12px;font-weight:650}
 .mission-header {display:grid;grid-template-columns:1.04fr .9fr 1.72fr 1.27fr .87fr .82fr;align-items:stretch;margin-bottom:12px;min-height:77px;padding:9px 4px}
 .mission-header>div {display:flex;align-items:center;gap:10px;padding:0 14px;border-right:1px solid #304059}
 .mission-header>div:last-child {border-right:0}
@@ -130,6 +140,7 @@ input::placeholder {color:#8298ae}
 .mission-header small {display:block;font-size:9.5px;color:#9db7c9;font-weight:650;letter-spacing:.06em}
 .mission-header strong {font-weight:800;font-size:19px;letter-spacing:-.035em;font-variant-numeric:tabular-nums;display:block;white-space:nowrap}
 .mission-clock strong {font-family:ui-monospace,Consolas,monospace;font-size:30px;color:var(--gold);letter-spacing:-.045em}
+.mission-clock em {color:var(--muted);font-size:.53em;font-style:normal;letter-spacing:0}
 .mission-time {flex-direction:column;align-items:flex-start!important;justify-content:center;gap:1px!important}
 .mission-time small {letter-spacing:0}
 .mission-time strong {font-size:23px}
@@ -148,7 +159,6 @@ input::placeholder {color:#8298ae}
 .incident-jump.active svg {color:var(--gold)}
 .counter-change {animation:counter-change .34s ease-out}
 @keyframes counter-change {from{color:var(--cyan)}to{color:var(--text)}}
-.countdown strong {color:var(--red);animation:pulse .8s ease-in-out infinite}
 @keyframes pulse {50%{opacity:.5}}
 .ops-grid {display:grid;grid-template-columns:minmax(192px,.88fr) minmax(0,3fr) minmax(240px,1.19fr);gap:12px;align-items:start}
 .panel-heading {display:flex;justify-content:space-between;align-items:center;padding:12px 13px;gap:6px;border-bottom:1px solid var(--line);min-height:59px}
@@ -262,7 +272,7 @@ input::placeholder {color:#8298ae}
 .journal-row.warn b,.journal-row.critical b {color:var(--gold)}
 .journal-row.good b {color:var(--green)}
 .journal-row.magic b {color:var(--violet)}
-.pause-banner,.toast,.lesson-strip {display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #385772;background:#142840;color:#c2e4f2;border-radius:8px;margin:0 0 10px}
+.toast,.lesson-strip {display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #385772;background:#142840;color:#c2e4f2;border-radius:8px;margin:0 0 10px}
 .toast {position:fixed;bottom:15px;right:15px;z-index:5;max-width:calc(100vw - 30px)}
 .lesson-strip {justify-content:space-between;padding:11px 14px}
 .lesson-strip span,.lesson-strip strong {display:block}
@@ -432,7 +442,17 @@ th {color:var(--muted);font-weight:650}
   .game-shell {width:calc(100% - 16px);padding-top:8px}
   .game-mode>span {display:none}
   .game-controls {gap:5px}
-  .mission-header {grid-template-columns:repeat(3,minmax(0,1fr));padding:0 3px;row-gap:4px;position:sticky;top:2px;z-index:3}
+  .turn-hud {position:sticky;top:2px;z-index:3}
+  .turn-toolbar {grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;margin-bottom:5px;padding:5px 7px}
+  .turn-actions {gap:5px}
+  .turn-actions strong,.end-turn {font-size:11px}
+  .turn-actions>svg,.end-turn>svg {width:14px}
+  .action-slots {gap:2px;margin-left:0}
+  .action-slots i {width:9px}
+  .end-turn {padding:5px 8px;min-height:32px}
+  .turn-note {display:none}
+  .turn-warning {grid-row:2;grid-column:1/-1;font-size:11px;padding-bottom:2px}
+  .mission-header {grid-template-columns:repeat(3,minmax(0,1fr));padding:0 3px;row-gap:4px}
   .mission-header>div,.incident-jump {min-height:42px}
   .mission-header>div:nth-child(3) {border:0}
   .mission-header>:nth-child(n+4) {border-top:1px solid var(--line)}
@@ -442,7 +462,7 @@ th {color:var(--muted);font-weight:650}
   .ops-grid {grid-template-columns:minmax(0,1fr);gap:8px}
   .map-column {grid-column:1;grid-row:1}
   .resource-panel {grid-row:2}
-  .incident-panel {grid-row:3;scroll-margin-top:100px}
+  .incident-panel {grid-row:3;scroll-margin-top:164px}
   .world-map {min-height:0}
   .map-footer {padding:7px}
   .legend {gap:7px}

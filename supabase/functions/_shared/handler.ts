@@ -66,19 +66,18 @@ export function createHandler({rpc,publicKeys,rateSalt}:Dependencies) {
       if (kind==='list') {
         const search = typeof body.search==='string' ? body.search.slice(0,48).normalize('NFKC').trim() : ''
         const order = typeof body.order==='string'&&['score','quality','delivery','recent'].includes(body.order)?body.order:'score'
-        return reply(await rpc<object>('operation_list',{p_search:search,p_best:body.best===true,p_order:order}))
+        return reply(await rpc<object>('operation_list',{p_search:search,p_best:body.best===true,p_order:order,p_version:RULES.version}))
       }
       if (typeof session!=='string'||!uuid.test(session)||typeof token!=='string'||!/^[0-9a-f]{64}$/.test(token))
         return fail('Некорректная рейтинговая сессия.',400)
       const tokenHash = await digest(token)
       const credentials = {p_session:session,p_token_hash:tokenHash}
-      const entry = await rpc<{seed:number;version:string;published:string|null;removed:boolean;expired:boolean;tooEarly:boolean}|null>('operation_lookup',credentials)
+      const entry = await rpc<{seed:number;version:string;published:string|null;removed:boolean;expired:boolean}|null>('operation_lookup',credentials)
       if (!entry) return fail('Сессия не найдена или токен недействителен.',404)
       if (entry.published) return reply({id:entry.published})
       if (entry.removed) return fail('Результат снят с рейтинга.',410)
       if (entry.expired) return fail('Срок действия рейтинговой сессии истёк.',410)
       if (version!==RULES.version||entry.version!==RULES.version) return fail('Эта версия игры устарела. Обновите страницу.',409)
-      if (entry.tooEarly) return fail('Результат можно отправить после полуночи.',409)
       let run: ReturnType<typeof replay>
       try {run = replay(entry.seed,actions)}
       catch (reason) {return fail(reason instanceof Error?reason.message:'Не удалось проверить журнал.',422)}

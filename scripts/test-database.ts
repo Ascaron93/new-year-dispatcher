@@ -1,10 +1,12 @@
 import { PGlite } from '@electric-sql/pglite'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 
 export async function createTestDatabase() {
   const db = new PGlite()
   await db.exec('create role anon; create role authenticated; create role service_role bypassrls;')
-  await db.exec(await readFile(new URL('../supabase/migrations/20261125010000_operation.sql',import.meta.url),'utf8'))
+  const migrations = new URL('../supabase/migrations/',import.meta.url)
+  const filenames = (await readdir(migrations)).filter(name=>name.endsWith('.sql')).sort()
+  for (const filename of filenames) await db.exec(await readFile(new URL(filename,migrations),'utf8'))
   async function rpc<T>(name:string,args:Record<string,unknown>) {
     const params = Object.entries(args)
     const assignments = params.map(([key],i)=>key+' => $'+(i+1)).join(',')
@@ -12,8 +14,5 @@ export async function createTestDatabase() {
     const result = await db.query<{value:T}>('select public.'+name+'('+assignments+') as value',values)
     return result.rows[0].value
   }
-  async function age(id:string,seconds=362) {
-    await db.query("update public.operation_sessions set started_at = clock_timestamp() - ($2::integer * interval '1 second') where id = $1",[id,seconds])
-  }
-  return {db,rpc,age}
+  return {db,rpc}
 }

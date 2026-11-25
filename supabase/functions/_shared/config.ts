@@ -1,6 +1,8 @@
 export const RULES = {
-  version: '2027.1',
+  version: '2027.2',
   duration: 360,
+  turnMinutes: 15,
+  actionsPerTurn: 3,
   stock: 1200,
   sleds: 24,
   reserveSleds: 5,
@@ -23,6 +25,12 @@ export const RULES = {
     perfect: 500, precision: 300, regions: 500, spirit: 200, maxError: .1 },
 } as const
 
+export const TOTAL_TURNS = RULES.duration / RULES.turnMinutes
+
+export function turnsFor(minutes: number) {
+  return Math.ceil(Math.max(0, minutes) / RULES.turnMinutes)
+}
+
 export const STAGES = [
   { start: 0, title: 'Подготовка', delay: 24, spread: 3, wear: .032 },
   { start: 90, title: 'Основная операция', delay: 18, spread: 5, wear: .048 },
@@ -42,22 +50,22 @@ export const REGIONS = [
 export const DEPARTMENTS = ['Производство', 'Упаковка', 'Контроль качества', 'Техобслуживание', 'Резерв'] as const
 
 export const OPERATIONS = {
-  overtime: { label: 'Сверхурочная смена', detail: 'Выпуск +45% на 32 секунды, мораль −7 и рост ошибок', cash: 0, magic: 0, cooldown: 40 },
+  overtime: { label: 'Сверхурочная смена', detail: 'Выпуск +45% на 32 мин, мораль −7 и рост ошибок', cash: 0, magic: 0, cooldown: 40, actions: 2 },
   bonus: { label: 'Премировать смену', detail: 'Мораль +19 пунктов', cash: 8500, magic: 0, cooldown: 45 },
   maintenance: { label: 'Обслужить инфраструктуру', detail: 'Инфраструктура +22 пункта', cash: 7500, magic: 0, cooldown: 35 },
-  procure: { label: 'Закупить готовую партию', detail: 'Запас +520 подарков после 9 секунд', cash: 7200, magic: 0, cooldown: 32 },
-  hire: { label: 'Нанять эльфов', detail: '+7 работников в резерв через 12 секунд', cash: 10000, magic: 0, cooldown: 50 },
-  contract: { label: 'Вызвать подрядчика', detail: 'Выпуск +30% на 40 секунд с небольшим ростом ошибок', cash: 10000, magic: 0, cooldown: 50 },
-  reserve: { label: 'Активировать резервные сани', detail: 'До 5 дополнительных экипажей за операцию, ввод за 10 секунд', cash: 7400, magic: 0, cooldown: 16 },
-  rest: { label: 'Дать оленям отдых', detail: 'Экипаж отдыхает 24 секунды, усталость сбрасывается', cash: 0, magic: 0, cooldown: 0 },
+  procure: { label: 'Закупить готовую партию', detail: '+520 подарков через 9 мин', cash: 7200, magic: 0, cooldown: 32 },
+  hire: { label: 'Нанять эльфов', detail: '+7 работников в резерв через 12 мин', cash: 10000, magic: 0, cooldown: 50 },
+  contract: { label: 'Вызвать подрядчика', detail: 'Выпуск +30% на 40 мин с небольшим ростом ошибок', cash: 10000, magic: 0, cooldown: 50, actions: 2 },
+  reserve: { label: 'Активировать резервные сани', detail: 'До 5 дополнительных экипажей за игру, ввод за 10 мин', cash: 7400, magic: 0, cooldown: 16, actions: 2 },
+  rest: { label: 'Дать оленям отдых', detail: 'Через 24 мин экипаж вернётся без усталости', cash: 0, magic: 0, cooldown: 0 },
   replace: { label: 'Заменить оленей', detail: 'Усталость экипажа сбрасывается сразу', cash: 2500, magic: 0, cooldown: 15 },
-  repair: { label: 'Отправить сани на ремонт', detail: 'Ремонт изношенных саней за 24 секунды', cash: 1800, magic: 0, cooldown: 0 },
-  sprint: { label: 'Форсировать экипажи', detail: 'Доставка +24% на 22 секунды, растёт усталость оленей', cash: 2100, magic: 0, cooldown: 30 },
-  boost: { label: 'Ускорить доставку', detail: 'Доставка в регионе +65% на 24 секунды', cash: 0, magic: 15, cooldown: 27 },
-  teleport: { label: 'Мгновенный перевод', detail: 'Один экипаж прибудет немедленно', cash: 0, magic: 10, cooldown: 12 },
+  repair: { label: 'Отправить сани на ремонт', detail: 'Ремонт изношенных саней за 24 мин', cash: 1800, magic: 0, cooldown: 0 },
+  sprint: { label: 'Форсировать экипажи', detail: 'Доставка +24% на 22 мин, растёт усталость оленей', cash: 2100, magic: 0, cooldown: 30 },
+  boost: { label: 'Ускорить доставку', detail: 'Доставка в регионе +65% на 24 мин', cash: 0, magic: 15, cooldown: 27, actions: 2 },
+  teleport: { label: 'Мгновенный перевод', detail: 'Один экипаж прибудет немедленно', cash: 0, magic: 10, cooldown: 12, actions: 2 },
   clear: { label: 'Рассеять бурю', detail: 'Мгновенно снимает погодный инцидент', cash: 0, magic: 25, cooldown: 22 },
-  restore: { label: 'Восстановить оборудование', detail: 'Инфраструктура +32 пункта', cash: 0, magic: 20, cooldown: 35 },
-  airlift: { label: 'Экстренная доставка', detail: 'Доставить до 440 подарков из текущего запаса', cash: 0, magic: 30, cooldown: 35 },
+  restore: { label: 'Восстановить оборудование', detail: 'Инфраструктура +32 пункта', cash: 0, magic: 20, cooldown: 35, actions: 2 },
+  airlift: { label: 'Экстренная доставка', detail: 'Доставить до 440 подарков из текущего запаса', cash: 0, magic: 30, cooldown: 35, actions: 2 },
 } as const
 
 export const RANKS = [

@@ -17,10 +17,7 @@ server.listen(port,host,()=>console.log('Test console listening at '+origin))
 
 async function run(req:IncomingMessage,res:ServerResponse) {
   try {
-    if (req.url?.startsWith('/__test/age/') && req.method==='POST') {
-      await database.age(req.url.split('/').at(-1)!)
-      res.writeHead(204).end()
-    } else if (req.url==='/functions/v1/operation') {
+    if (req.url==='/functions/v1/operation') {
       const chunks:Uint8Array[]=[]
       for await (const chunk of req) chunks.push(chunk)
       const headers=new Headers()

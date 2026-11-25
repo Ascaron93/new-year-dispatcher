@@ -1,8 +1,8 @@
 import { RULES } from '../supabase/functions/_shared/config.ts'
-import { act, createGame, crewAt, forecast, progress, tick } from '../supabase/functions/_shared/engine.ts'
+import { act, createGame, crewAt, forecast, progress } from '../supabase/functions/_shared/engine.ts'
 import { catalog } from '../supabase/functions/_shared/events.ts'
 import { score } from '../supabase/functions/_shared/scoring.ts'
-import type { Action, Game, Operation } from '../supabase/functions/_shared/types.ts'
+import type { Directive, Game, Operation } from '../supabase/functions/_shared/types.ts'
 
 const strategies = ['Бездействие','Экономия','Максимальный выпуск','Приоритет качества','Сбалансированное управление'] as const
 type Strategy = typeof strategies[number]
@@ -13,7 +13,7 @@ function manage(game:Game,strategy:Strategy) {
   const remaining = game.regions.filter(r=>r.orders>r.delivered).sort((a,b)=>forecast(game,a)-forecast(game,b))
   const weak = remaining[0]
   const strong = [...game.regions].sort((a,b)=>forecast(game,b)-forecast(game,a)).find(region=>region.id!==weak?.id&&crewAt(game,region.id).length>1)
-  const perform = (action:Action) => !act(game,action)
+  const perform = (action:Directive) => !act(game,action)
   const use = (id:Operation) => weak && perform({type:'operate',id,region:weak.id})
   if (strategy==='Бездействие') return
   if (!t) {
@@ -24,7 +24,8 @@ function manage(game:Game,strategy:Strategy) {
     }
     if (strategy==='Сбалансированное управление') perform({type:'elves',from:4,to:2,count:3})
   }
-  if (t%4===0) for (const item of [...game.incidents]) {
+  const incidents = [...game.incidents].sort((a,b)=>catalog[b.template].severity-catalog[a.template].severity||a.deadline-b.deadline)
+  for (const item of incidents) {
     const event = catalog[item.template]
     const choices = event.choices.map((choice,i)=>({choice,i})).filter(({choice})=>!choice.miss)
     const policy = strategy==='Экономия' ? 'cheap' : strategy==='Максимальный выпуск' ? 'first' :
@@ -46,7 +47,7 @@ function manage(game:Game,strategy:Strategy) {
       if (perform({type:'resolve',id:item.id,choice:i})) break
     }
   }
-  if (!weak || t%8!==0) return
+  if (!weak) return
   const deficit = 1 - forecast(game,weak)
   if (strong && deficit > .07 && forecast(game,strong)>.99 && t<338 &&
     !game.crews.some(crew=>crew.busy==='travel'&&crew.target===weak.id)) perform({type:'move',from:strong.id,to:weak.id})
@@ -69,7 +70,7 @@ function manage(game:Game,strategy:Strategy) {
     use('procure')
     if (strategy==='Сбалансированное управление'&&game.morale>82) use('contract')
   }
-  if (strategy==='Сбалансированное управление'&&t===160&&game.budget>40000) use('hire')
+  if (strategy==='Сбалансированное управление'&&t===165&&game.budget>40000) use('hire')
   if (game.elves[4]>=2 && t>160) perform({type:'elves',from:4,to:strategy==='Приоритет качества'?2:0,count:Math.min(game.elves[4],5)})
   if (game.integrity<69&&game.magic>35) use('restore')
   if (t>=270 && remaining.length && deficit>.035 && game.stock>200 && game.magic>=30) use('airlift')
@@ -82,8 +83,10 @@ for (const strategy of strategies) {
   const runs = []
   for (let i=0;i<count;i++) {
     const game=createGame(Math.imul(2027+i,2654435761)>>>0)
-    manage(game,strategy)
-    while(game.second<RULES.duration){tick(game);if(game.second<RULES.duration)manage(game,strategy)}
+    while(game.second<RULES.duration) {
+      manage(game,strategy)
+      act(game,{type:'endTurn'})
+    }
     runs.push(score(game))
   }
   const mean=(read:(item:typeof runs[number])=>number)=>runs.reduce((sum,run)=>sum+read(run),0)/runs.length

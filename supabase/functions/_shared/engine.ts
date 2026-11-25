@@ -1,6 +1,14 @@
-import { DEPARTMENTS, OPERATIONS, REGIONS, RULES, stageAt } from './config.ts'
+import { DEPARTMENTS, OPERATIONS, REGIONS, RULES, stageAt, turnsFor } from './config.ts'
 import { catalog, consequences, INCIDENTS } from './events.ts'
-import type { Action, Crew, Effect, Game, Incident, Location, Message, Operation, Region, RegionId } from './types.ts'
+import type { Action, Crew, Directive, Effect, Game, Incident, Location, Message, Operation, Region, RegionId } from './types.ts'
+
+export const turnNumber = (game: Game) => Math.floor(game.second / RULES.turnMinutes) + 1
+
+export function directiveCost(action: Directive) {
+  if (action.type !== 'operate') return 1
+  const operation = OPERATIONS[action.id]
+  return operation && 'actions' in operation ? operation.actions : 1
+}
 
 export const clamp = (value: number, min = 0, max = 100) => Math.min(max, Math.max(min, value))
 export const regionName = (id: Location) => REGIONS.find(region => region.id === id)?.name ?? 'Северная база'
@@ -16,7 +24,7 @@ export const progress = (game: Game) => {
 
 export function createGame(seed: number): Game {
   const game: Game = {
-    second:0, seed:seed >>> 0, rng:seed >>> 0, stock:RULES.stock, budget:RULES.budget, magic:RULES.magic,
+    second:0, actionPoints:RULES.actionsPerTurn, seed:seed >>> 0, rng:seed >>> 0, stock:RULES.stock, budget:RULES.budget, magic:RULES.magic,
     morale:RULES.morale, integrity:RULES.integrity, elves:[...RULES.elfAllocation],
     regions:REGIONS.map(({ id, orders }) => ({id, orders, delivered:0, errors:0, carry:0, errorCarry:0})),
     crews:[], incidents:[], modifiers:[], pending:[], log:[], actions:[], decisions:[], history:[], lastEvents:{},
@@ -184,12 +192,17 @@ function eventWeight(game: Game, id: string) {
 
 export function raiseIncident(game: Game, key: string, region: RegionId) {
   const template = catalog[key]
-  const deadline = game.second + template.seconds + (game.morale >= 85 ? 3 : game.morale < 50 ? -3 : 0)
+  const firstDecision = turnsFor(game.second) * RULES.turnMinutes
+  const responseTime = template.seconds + (game.morale >= 85 ? 3 : game.morale < 50 ? -3 : 0)
+  const deadline = Math.min(RULES.duration,Math.max(firstDecision + RULES.turnMinutes,
+    turnsFor(game.second + responseTime) * RULES.turnMinutes))
   const item = {id:game.nextId++, template:key, region, deadline, raised:game.second}
   game.incidents.push(item)
   game.lastEvents[key] = game.second
   if (template.severity) game.negatives++
-  if (template.active) applyEffect(game,template.active,template.scope === 'region' ? region : undefined,item.id)
+  if (template.active) applyEffect(game,{...template.active,
+    mod:template.active.mod?.map(mod=>({...mod,seconds:deadline-game.second})),
+  },template.scope === 'region' ? region : undefined,item.id)
   message(game,'Диспетчерская',template.title + ' · ' + (template.scope === 'region' ? regionName(region) : 'Северная база'),
     template.severity === 3 ? 'critical' : template.severity ? 'warn' : 'good')
 }
@@ -245,7 +258,7 @@ export function tick(game: Game) {
     message(game,'Эльф-аналитик',item.note + ' · ' + consequences(item.effect),'info')
   }
   for (const item of [...game.incidents]) {
-    if (item.deadline <= game.second) endIncident(game,item,false,catalog[item.template].expire,'Время вышло')
+    if (item.deadline <= game.second) endIncident(game,item,false,catalog[item.template].expire,'Срок решения истёк')
   }
   updateCrews(game)
   const stage = stageAt(game.second)
@@ -275,7 +288,7 @@ export function tick(game: Game) {
   }
   if (game.second % RULES.sampleInterval === 0) record(game)
   if (game.second % 43 === 0) operationalMessage(game)
-  if (game.second >= game.nextIncident && game.second < 350) spawnIncident(game)
+  if (game.second >= game.nextIncident && game.second <= RULES.duration - RULES.turnMinutes) spawnIncident(game)
   if (game.second === RULES.duration) {
     for (const item of [...game.incidents]) endIncident(game,item,false,catalog[item.template].expire,'Не решено к полуночи')
     game.history.pop()
@@ -378,16 +391,24 @@ function charge(game: Game, cash = 0, magic = 0) {
 
 export function act(game: Game, action: Action): string | null {
   if (game.second >= RULES.duration) return 'Операция завершена.'
-  if (game.actions.length >= 720 || game.actions.filter(item => item.second === game.second).length >= 12) {
-    return 'Достигнут лимит распоряжений. Дождитесь следующей секунды.'
+  if (game.second % RULES.turnMinutes !== 0) return 'Действия доступны в начале хода.'
+  const turn = turnNumber(game)
+  if (action.type === 'endTurn') {
+    game.actions.push({turn,action:{type:'endTurn'}})
+    const end = game.second + RULES.turnMinutes
+    while (game.second < end) tick(game)
+    game.actionPoints = game.second < RULES.duration ? RULES.actionsPerTurn : 0
+    return null
   }
+  const cost = directiveCost(action)
+  if (game.actionPoints < cost) return 'Не хватает действий на этом ходу.'
   switch (action.type) {
     case 'move': {
       if (!validLocation(action.from) || !validLocation(action.to) || action.from === action.to) return 'Укажите другой пункт назначения.'
       const crew = targetCrew(game,action.from,'move')
       if (!crew) return 'Нет доступных саней для перевода.'
       assign(crew,'travel',action.to,game.second + RULES.travel)
-      message(game,'Транспорт',regionName(action.from) + ' → ' + regionName(action.to) + ' · 12 с')
+      message(game,'Транспорт',regionName(action.from) + ' → ' + regionName(action.to) + ' · ' + RULES.travel + ' мин')
       break
     }
     case 'elves': {
@@ -418,6 +439,7 @@ export function act(game: Game, action: Action): string | null {
       break
     }
   }
-  game.actions.push({second:game.second,action:{...action}})
+  game.actionPoints -= cost
+  game.actions.push({turn,action:{...action}})
   return null
 }

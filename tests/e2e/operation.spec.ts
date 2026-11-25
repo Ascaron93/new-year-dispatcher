@@ -1,4 +1,12 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
+
+const endTurn = (page:Page) => page.getByRole('button',{name:'Завершить ход',exact:true})
+
+async function finish(page:Page,remaining = TOTAL_TURNS) {
+  for(let i=0;i<remaining;i++) await endTurn(page).click()
+}
 
 test('интерактивный инструктаж и сохранение статуса',async({page})=>{
   await page.goto('/')
@@ -9,31 +17,39 @@ test('интерактивный инструктаж и сохранение с
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button',{name:'Перевести сюда'}).click()
+  await endTurn(page).click()
   await expect(page.getByRole('heading',{name:'Снежная буря'})).toBeVisible()
   await page.getByRole('button',{name:/Проложить обход/}).click()
   await page.getByRole('button',{name:/^Магия/}).click()
   await page.getByRole('button',{name:/Ускорить доставку/}).click()
-  await page.getByRole('button',{name:'Промотать 24 секунды'}).click()
   await expect(page.getByText('Экипаж прибыл · Европа')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Действия 0 / 3')
+  await endTurn(page).click()
   await page.getByRole('button',{name:'Завершить обучение'}).click()
   await page.getByRole('button',{name:/Личная статистика/}).click()
   await expect(page.getByText('Обучение пройдено.')).toBeVisible()
 })
 
-test('тренировка, пауза, ускорение, отчёт, выгрузка и повторная игра',async({page})=>{
+test('время ждёт игрока, лимит действий обновляется, тренировка завершается отчётом',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await page.clock.install()
   await page.getByRole('button',{name:'Начать операцию'}).click()
   await expect(page.getByRole('heading',{name:'Карта операции'})).toBeVisible()
-  await page.getByRole('button',{name:'Пауза'}).click()
-  const clock=page.locator('.mission-clock strong')
-  const paused=await clock.innerText()
-  await page.clock.fastForward(15000)
-  await expect(clock).toHaveText(paused)
-  await page.getByRole('combobox',{name:'Скорость симуляции'}).selectOption('4')
-  await page.getByRole('button',{name:'Продолжить'}).click()
-  await page.clock.fastForward(92000)
+  await page.clock.fastForward(600000)
+  await expect(page.getByLabel('Ход 1 из 24')).toBeVisible()
+  await expect(page.locator('.mission-time strong')).toHaveText('18:00')
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','0')
+  await page.getByRole('button',{name:/^Магия/}).click()
+  await page.getByRole('button',{name:/Ускорить доставку/}).click()
+  await expect(page.getByRole('button',{name:/Экстренная доставка/})).toBeDisabled()
+  await page.getByRole('button',{name:'Закрыть'}).click()
+  await expect(page.getByRole('status')).toHaveText('Действия 1 / 3')
+  await endTurn(page).click()
+  await expect(page.getByLabel('Ход 2 из 24')).toBeVisible()
+  await expect(page.locator('.mission-time strong')).toHaveText('18:15')
+  await expect(page.getByRole('status')).toHaveText('Действия 3 / 3')
+  await finish(page,TOTAL_TURNS-1)
   await expect(page.getByRole('heading',{name:'Итоговый отчёт'})).toBeVisible()
   await expect(page.locator('.report-hero')).toHaveCSS('opacity','1')
   await expect(page.getByRole('img',{name:'График · Доставка'})).toBeVisible()
@@ -53,22 +69,18 @@ test('тренировка, пауза, ускорение, отчёт, выгр
   await expect(page.getByRole('heading',{name:'Карта операции'})).toBeVisible()
 })
 
-test('рейтинговая операция, явная публикация и повторная загрузка таблицы',async({page,request,browser})=>{
+test('рейтинговая операция, явная публикация и повторная загрузка таблицы',async({page,browser})=>{
   await page.goto('/')
-  await page.clock.install()
   await page.getByLabel('Игровое имя').fill('Снежный дозор')
   await page.getByRole('button',{name:'В рейтинг'}).click()
   const started=page.waitForResponse(res=>res.url().endsWith('/functions/v1/operation')&&res.request().postDataJSON().kind==='start')
   await page.getByRole('button',{name:'Начать операцию'}).click()
-  const {id}=await (await started).json()
+  expect((await started).ok()).toBe(true)
   await expect(page.getByText('Рейтинговая операция',{exact:true})).toBeVisible()
-  await expect(page.getByRole('button',{name:'Пауза'})).toHaveCount(0)
   await page.getByRole('button',{name:/^Эльфы/}).click()
   await page.getByRole('button',{name:'Перераспределить эльфов'}).click()
   await page.getByRole('button',{name:'Закрыть'}).click()
-  // Advance the browser and test database clocks separately. Production uses real timestamps.
-  expect((await request.post('/__test/age/'+id)).status()).toBe(204)
-  await page.clock.fastForward(361000)
+  await finish(page)
   const points = await page.locator('.report-hero .points strong').innerText()
   await page.getByRole('button',{name:'Опубликовать результат'}).click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -76,7 +88,6 @@ test('рейтинговая операция, явная публикация �
   await expect(page.getByText('Результат опубликован.')).toBeVisible()
   await page.getByRole('button',{name:'Общий рейтинг'}).click()
   await page.getByLabel('Поиск по имени').fill('Снежный')
-  await page.clock.runFor(300)
   await expect(page.getByText('Снежный дозор')).toBeVisible()
   await expect(page.getByText('Вы',{exact:true})).toBeVisible()
   await expect(page.getByRole('row').filter({hasText:'Снежный дозор'}).locator('td').nth(2)).toHaveText(points)

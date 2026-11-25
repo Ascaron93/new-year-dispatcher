@@ -1,5 +1,5 @@
-import { OPERATIONS, RULES } from './config.ts'
-import { act, createGame, tick } from './engine.ts'
+import { OPERATIONS, RULES, TOTAL_TURNS } from './config.ts'
+import { act, createGame, turnNumber } from './engine.ts'
 import type { Action, Location, LoggedAction, Operation, RegionId } from './types.ts'
 import { score } from './scoring.ts'
 
@@ -12,6 +12,7 @@ const object = (value: unknown): value is Record<string,unknown> => !!value && t
 function parseAction(value: unknown): Action | null {
   if (!object(value)) return null
   const {type,id,from,to,choice,count} = value
+  if (type === 'endTurn') return {type}
   if (type === 'resolve' && integer(id) && integer(choice) && id > 0 && choice >= 0 && choice < 4)
     return {type,id,choice}
   if (type === 'move' && location(from) && location(to)) return {type,from,to}
@@ -23,15 +24,14 @@ function parseAction(value: unknown): Action | null {
 }
 
 export function parseLog(value: unknown): LoggedAction[] {
-  if (!Array.isArray(value) || value.length > 720) throw new Error('Некорректный размер журнала.')
-  let previous = -1
+  if (!Array.isArray(value) || value.length > TOTAL_TURNS * (RULES.actionsPerTurn + 1))
+    throw new Error('Некорректный размер журнала ходов.')
   return value.map(entry => {
-    if (!object(entry) || !integer(entry.second) || entry.second < 0 || entry.second < previous || entry.second >= RULES.duration)
-      throw new Error('Некорректное время распоряжения.')
-    previous = entry.second
+    if (!object(entry) || !integer(entry.turn) || entry.turn < 1 || entry.turn > TOTAL_TURNS)
+      throw new Error('Некорректный номер хода.')
     const action = parseAction(entry.action)
     if (!action) throw new Error('Некорректное распоряжение.')
-    return {second:entry.second,action}
+    return {turn:entry.turn,action}
   })
 }
 
@@ -39,9 +39,10 @@ export function replay(seed: number, input: unknown) {
   const log = parseLog(input)
   const game = createGame(seed)
   for (const entry of log) {
-    while (game.second < entry.second) tick(game)
-    if (act(game,entry.action)) throw new Error('Распоряжение недопустимо в текущем состоянии.')
+    if (entry.turn !== turnNumber(game)) throw new Error('Нарушен порядок ходов.')
+    const error = act(game,entry.action)
+    if (error) throw new Error(error)
   }
-  while (game.second < RULES.duration) tick(game)
+  if (game.second !== RULES.duration) throw new Error('Завершите все ходы перед публикацией.')
   return {game,result:score(game)}
 }

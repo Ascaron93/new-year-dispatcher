@@ -1,3 +1,4 @@
+import { RULES } from '../../supabase/functions/_shared/config.ts'
 import type { LoggedAction } from '../../supabase/functions/_shared/types.ts'
 
 export type RankedSession = { id: string; token: string; seed: number; version: string; startedAt: number; expiresAt: number }
@@ -49,7 +50,7 @@ export function loadPublications(): Publication[] {
     const stored = JSON.parse(localStorage.getItem(pendingKey) ?? '[]')
     values = Array.isArray(stored) ? stored : [stored]
   } catch { /* Use the in-memory publication queue if browser storage is unavailable. */ }
-  return values.filter(value => typeof value?.session?.id === 'string' && Number.isFinite(value.session.startedAt) &&
+  return values.filter(value => value?.session?.version === RULES.version && typeof value.session.id === 'string' && Number.isFinite(value.session.startedAt) &&
     Math.abs(value.session.startedAt) <= 8.64e15 && value.session.expiresAt > Date.now() && Array.isArray(value.actions))
 }
 export const savePublication = (value: Publication) =>

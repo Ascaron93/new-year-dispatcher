@@ -38,7 +38,7 @@ export function RankingScreen({back}:{back:()=>void}) {
     } catch (reason) {setStatus(reason instanceof Error?reason.message:'Не удалось отправить результат.')}
     finally {setPublishing(null)}
   }
-  return <main className="page"><PageHead title="Рейтинг игроков" detail="Лучшие результаты операции 2027." back={back}/>
+  return <main className="page"><PageHead title="Рейтинг игроков" detail="Лучшие результаты пошаговой операции 2027." back={back}/>
     <div className="summary-grid">
       <div className="panel summary-box"><Trophy size={21}/><div><small>Ваш личный рекорд</small><strong>{profile.games?number(profile.best):'—'}</strong></div></div>
       <div className="panel summary-box"><Activity size={21}/><div><small>Опубликованных прохождений</small><strong>{ranking?number(ranking.total):'—'}</strong></div></div>
@@ -94,7 +94,7 @@ export function AboutScreen({back}:{back:()=>void}) {
   const author = import.meta.env.VITE_GAME_AUTHOR?.trim()
   return <main className="page narrow"><PageHead title="Об игре" back={back}/>
     <section className="panel content-card"><h2>Новогодний диспетчер · Операция 2027</h2>
-    <p>Стратегия в реальном времени о последней рабочей смене года. Шесть минут на доставку подарков по всему миру.</p>
+    <p>Пошаговая стратегия о последней рабочей смене года. Доставьте подарки по всему миру за 24 хода.</p>
     <p className="muted">Иллюстрация Северной базы создана для игры. Музыку и эффекты синтезирует Web Audio. Геоданные карты — Natural Earth.</p>
     <p className="muted">Автор проекта · {author || 'имя не указано'}</p>
     <a className="text-button" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Лицензия геоданных <ArrowUpRight size={15}/></a></section>
