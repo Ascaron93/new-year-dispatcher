@@ -1,6 +1,6 @@
 import { Radio, Snowflake } from 'lucide-react'
 import { MotionConfig, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RULES } from '../supabase/functions/_shared/config.ts'
 import { catalog } from '../supabase/functions/_shared/events.ts'
 import { score } from '../supabase/functions/_shared/scoring.ts'
@@ -24,6 +24,8 @@ export function App() {
   const audioAttempted = useRef(false)
   const prefersReducedMotion = useReducedMotion()
   const animated = useProfile(state=>state.settings.motion) && !prefersReducedMotion
+  const heard = useRef({session:'',message:0,second:0})
+  useLayoutEffect(()=>{window.scrollTo(0,0)},[screen])
 
   useEffect(()=>{
     const update = () => useSession.getState().update()
@@ -32,7 +34,11 @@ export function App() {
     document.addEventListener('visibilitychange',update)
     const unsubscribe = useSession.subscribe(({current},{current:previous})=>{
       if (!current) return
-      if (current.id !== previous?.id) {musicFor('start');return}
+      if (current.id !== previous?.id) {
+        heard.current = {session:current.id,message:current.game.log[0]?.id ?? 0,second:0}
+        musicFor('start')
+        return
+      }
       const {game} = current
       // The current and prior stores share the simulation. Compare observed outputs via snapshots.
       const old = heard.current
@@ -56,8 +62,6 @@ export function App() {
     })
     return ()=>{window.clearInterval(interval);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);unsubscribe()}
   },[])
-  const heard = useRef({session:'',message:0,second:0})
-
   function home() {
     useSession.getState().stop();musicFor('menu');setError('');setScreen('menu')
   }
@@ -98,7 +102,7 @@ export function App() {
         else if ((event.target as Element).closest('button')) sound('click')
       }}
       onKeyDownCapture={event=>{if(!audioAttempted.current && ['Enter',' '].includes(event.key)){audioAttempted.current=true;void enableAudio().then(ok=>setAudioError(!ok))}}}>
-      {!inGame&&<header className="app-header"><div><Brand home={home}/><div className="app-status"><span><Radio size={15}/> СВЯЗЬ УСТАНОВЛЕНА</span><SoundButton/></div></div></header>}
+      {!inGame&&<header className="app-header"><div><Brand home={()=>{if(!busy)home()}}/><div className="app-status"><span><Radio size={15}/> СВЯЗЬ УСТАНОВЛЕНА</span><SoundButton/></div></div></header>}
       {audioError&&<div className="audio-warning" role="status"><Snowflake size={14}/> Звуковое устройство недоступно. <button type="button" className="text-button" onClick={()=>void enableAudio().then(ok=>setAudioError(!ok))}>Повторить</button></div>}
       <motion.div key={screen} initial={animated?{opacity:0,y:5}:false} animate={{opacity:1,y:0}} transition={{duration:.23}}>
         {openPage}

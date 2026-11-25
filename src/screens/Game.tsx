@@ -47,7 +47,7 @@ function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
 function IncidentFeed({game,send}:{game:Game;send:(value:Action)=>boolean}) {
   const [by,setBy] = useState('severity')
   const items = [...game.incidents].sort((a,b)=>by==='time' ? a.deadline-b.deadline : catalog[b.template].severity-catalog[a.template].severity || a.deadline-b.deadline)
-  return <section className="panel incident-panel">
+  return <section className="panel incident-panel" id="incident-feed" tabIndex={-1} aria-label="Входящие инциденты">
     <header className="panel-heading"><div><span className="panel-emblem incident-emblem"><Radio size={18}/></span><div><h2>Инциденты</h2><p>Входящий эфир</p></div></div><span className="incident-count">{items.length}</span></header>
     <label className="incident-sort"><ListFilter size={14}/><select aria-label="Сортировка инцидентов" value={by} onChange={event=>setBy(event.target.value)}><option value="severity">По критичности</option><option value="time">По времени</option></select></label>
     <div className="incident-list">
@@ -153,10 +153,11 @@ export function GameScreen({onHome,onRestart,onLearn,motionEnabled}: {
       <div className={'mission-clock'+(remaining<=10?' countdown':'')}><span className="metric-icon"><Clock3 size={23}/></span><div><small>ДО ПОЛУНОЧИ</small><strong>{counter(remaining)}</strong></div></div>
       <div className="mission-time"><small>{stage.title}</small><strong>{gameTime(game.second)}</strong></div>
       <div className="mission-progress"><small><span><Crosshair size={13}/> ВЫПОЛНЕНИЕ ПЛАНА</span><b>{pct(total.rate,1)}</b></small>
-        <div className="progress-track" role="progressbar" aria-label="Выполнение плана" aria-valuenow={Math.round(total.rate*100)}><i style={{width:pct(total.rate)}}/></div></div>
-      <div className="mission-metric"><Gift size={18}/><div><small>ДОСТАВЛЕНО</small><strong>{number(total.delivered)} <em>/ {number(total.orders)}</em></strong></div></div>
+        <div className="progress-track" role="progressbar" aria-label="Выполнение плана" aria-valuenow={Math.round(total.rate*100)}><i style={{width:(total.rate*100)+'%'}}/></div></div>
+      <div className="mission-metric"><Gift size={18}/><div><small>ДОСТАВЛЕНО</small><strong key={total.delivered} className="counter-change">{number(total.delivered)} <em>/ {number(total.orders)}</em></strong></div></div>
       <div className={'mission-metric'+(total.errorRate>RULES.errorGoal?' red':'')}><SquareActivity size={18}/><div><small>ОШИБКИ</small><strong>{pct(total.errorRate,1)}</strong></div></div>
-      <div className="mission-metric"><AlertTriangle size={18}/><div><small>ИНЦИДЕНТЫ</small><strong>{game.incidents.length}</strong></div></div>
+      <button type="button" className={'mission-metric incident-jump'+(game.incidents.length?' active':'')} aria-label={'К инцидентам · '+game.incidents.length}
+        onClick={()=>document.getElementById('incident-feed')?.focus()}><AlertTriangle size={18}/><span><small>ИНЦИДЕНТЫ</small><strong>{game.incidents.length}</strong></span></button>
     </div>
     {paused && mode==='practice' && <p className="pause-banner"><Pause size={15}/> Операция на паузе</p>}
     <div className="ops-grid">

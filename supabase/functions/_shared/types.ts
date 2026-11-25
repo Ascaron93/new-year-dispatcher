@@ -35,5 +35,5 @@ export type Game = {
   log: Message[]; history: Sample[]; actions: LoggedAction[]; decisions: string[];
   nextIncident: number; lastEvents: Record<string, number>; resolved: number; missed: number; negatives: number;
   magicSpent: number; overtime: number; maintenance: number; lateDeliveries: number;
-  cooldown: Partial<Record<Operation, number>>; priceLockUntil: number; nextId: number;
+  cooldown: Partial<Record<Operation, number>>; nextId: number;
 }

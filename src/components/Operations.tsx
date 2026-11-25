@@ -2,6 +2,7 @@ import { ArrowRight, ChevronDown, CloudSnow, Compass, Gift, Settings2, Snowflake
 import { useState } from 'react'
 import { DEPARTMENTS, OPERATIONS, REGIONS } from '../../supabase/functions/_shared/config.ts'
 import { crewAt, deliveryRate, findRegion, forecast, regionName, regionStatus, weatherAt } from '../../supabase/functions/_shared/engine.ts'
+import { catalog } from '../../supabase/functions/_shared/events.ts'
 import type { Action, Game, Location, Operation, RegionId } from '../../supabase/functions/_shared/types.ts'
 import { decimal, number, pct } from '../format.ts'
 
@@ -70,6 +71,7 @@ export function RegionDetails({game,id,send}: {game:Game;id:RegionId;send:(actio
   const fatigue = active.length ? active.reduce((sum,crew)=>sum+crew.fatigue,0)/active.length : 0
   const inbound = game.crews.filter(crew => crew.busy === 'travel' && crew.target === id)
   const busy = game.crews.filter(crew=>crew.location===id && ['rest','repair'].includes(crew.busy))
+  const incidents = game.incidents.filter(item=>item.region===id && catalog[item.template].scope==='region')
   return <div className="region-details">
     <div className="region-top"><span className={'status-pill '+status.key}><i/>{status.label}</span>
       <span><CloudSnow size={15}/>{weatherAt(game,id)}</span></div>
@@ -81,6 +83,7 @@ export function RegionDetails({game,id,send}: {game:Game;id:RegionId;send:(actio
     </div>
     <p className="region-fleet"><UsersRound size={16}/> {active.length} экип. в рейсе · {inbound.length} в пути · {busy.length} на обслуживании<br/>
       {active.length*4} оленей · средняя усталость {pct(fatigue/100)}</p>
+    {!!incidents.length && <ul className="region-incidents">{incidents.map(item=><li key={item.id}>{catalog[item.template].title} · {item.deadline-game.second} с</li>)}</ul>}
     <Transfer game={game} id={id} send={send}/>
     <details className="op-details" open><summary><Settings2 size={15}/> Сани и олени <ChevronDown size={14}/></summary>
       <div className="operations-list">{(['reserve','rest','replace','repair','sprint'] as const).map(idOp=><OperationButton key={idOp} game={game} id={idOp} region={id} send={send}/>)}</div></details>

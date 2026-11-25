@@ -21,7 +21,7 @@ export function createGame(seed: number): Game {
     regions:REGIONS.map(({ id, orders }) => ({id, orders, delivered:0, errors:0, carry:0, errorCarry:0})),
     crews:[], incidents:[], modifiers:[], pending:[], log:[], actions:[], decisions:[], history:[], lastEvents:{},
     nextIncident:27 + seed % 8, nextId:1, resolved:0, missed:0, negatives:0, magicSpent:0, overtime:0, maintenance:0,
-    lateDeliveries:0, cooldown:{}, priceLockUntil:0,
+    lateDeliveries:0, cooldown:{},
   }
   for (const region of REGIONS) for (let i = 0; i < region.sleds; i++) addCrew(game, region.id)
   message(game,'Дед Мороз','Коллеги, подарки должны быть доставлены к полуночи. Центр, вы в эфире.')
@@ -326,7 +326,7 @@ function operated(game: Game, id: Operation, region?: RegionId, from?: Location)
       applyEffect(game,{mod:[{key:'production',value:.3,seconds:40},{key:'errors',value:.006,seconds:40}]})
       break
     case 'reserve':
-      if (game.crews.length >= RULES.sleds + 6) return 'Резерв экипажей исчерпан.'
+      if (game.crews.length >= RULES.sleds + RULES.reserveSleds) return 'Резерв экипажей исчерпан.'
       addCrew(game,location,10)
       break
     case 'rest': case 'replace': case 'repair': {

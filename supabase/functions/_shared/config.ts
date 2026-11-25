@@ -3,6 +3,7 @@ export const RULES = {
   duration: 360,
   stock: 1200,
   sleds: 24,
+  reserveSleds: 5,
   reindeer: 96,
   budget: 100000,
   magic: 100,
@@ -26,7 +27,7 @@ export const STAGES = [
   { start: 0, title: 'Подготовка', delay: 24, spread: 3, wear: .032 },
   { start: 90, title: 'Основная операция', delay: 18, spread: 5, wear: .048 },
   { start: 210, title: 'Пиковая нагрузка', delay: 13, spread: 5, wear: .062 },
-  { start: 300, title: 'Финальный рывок', delay: 10, spread: 4, wear: .082 },
+  { start: 300, title: 'Финальный рывок', delay: 10, spread: 4, wear: .104 },
 ] as const
 
 export const REGIONS = [
@@ -47,7 +48,7 @@ export const OPERATIONS = {
   procure: { label: 'Закупить готовую партию', detail: 'Запас +520 подарков после 9 секунд', cash: 7200, magic: 0, cooldown: 32 },
   hire: { label: 'Нанять эльфов', detail: '+7 работников в резерв через 12 секунд', cash: 10000, magic: 0, cooldown: 50 },
   contract: { label: 'Вызвать подрядчика', detail: 'Выпуск +30% на 40 секунд с небольшим ростом ошибок', cash: 10000, magic: 0, cooldown: 50 },
-  reserve: { label: 'Активировать резервные сани', detail: 'До 6 дополнительных экипажей за операцию, ввод за 10 секунд', cash: 6500, magic: 0, cooldown: 16 },
+  reserve: { label: 'Активировать резервные сани', detail: 'До 5 дополнительных экипажей за операцию, ввод за 10 секунд', cash: 7400, magic: 0, cooldown: 16 },
   rest: { label: 'Дать оленям отдых', detail: 'Экипаж отдыхает 24 секунды, усталость сбрасывается', cash: 0, magic: 0, cooldown: 0 },
   replace: { label: 'Заменить оленей', detail: 'Усталость экипажа сбрасывается сразу', cash: 2500, magic: 0, cooldown: 15 },
   repair: { label: 'Отправить сани на ремонт', detail: 'Ремонт изношенных саней за 24 секунды', cash: 1800, magic: 0, cooldown: 0 },

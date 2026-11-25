@@ -70,8 +70,8 @@ input::placeholder {color:#8298ae}
 .form-note.error,.toast.error {background:#382334;border-color:#754455;color:#ffc2cb}
 .button-row {display:flex;gap:9px;flex-wrap:wrap}
 .audio-warning {display:flex;gap:8px;align-items:center;padding:8px 24px;background:#263858;color:#edf7ff}
-.menu {width:min(1380px,100% - 72px);margin:auto;padding:34px 0 18px}
-.hero {isolation:isolate;position:relative;min-height:510px;border:1px solid #31506a;border-radius:18px;overflow:hidden;display:flex;justify-content:space-between;gap:30px;padding:56px 48px 42px;align-items:center;background:#0a2034;box-shadow:0 15px 70px #04091492}
+.menu {width:min(1380px,100% - 72px);margin:auto;padding:28px 0 18px}
+.hero {isolation:isolate;position:relative;min-height:485px;border:1px solid #31506a;border-radius:18px;overflow:hidden;display:flex;justify-content:space-between;gap:30px;padding:52px 48px 38px;align-items:center;background:#0a2034;box-shadow:0 15px 70px #04091492}
 .hero-photo,.hero-photo::after,.snow {position:absolute;inset:0;z-index:-1;pointer-events:none}
 .hero-photo {background:#0c2134 url('./assets/north-base.png') 50% 55% / cover no-repeat}
 .hero-photo::after {content:'';background:linear-gradient(90deg,#06121fea 0%,#081726d4 29%,#08182756 62%,#0e1e2e29 100%),linear-gradient(0deg,#081522b0,transparent 50%)}
@@ -122,7 +122,7 @@ input::placeholder {color:#8298ae}
 .game-mode>span {border-left:1px solid var(--line);padding-left:12px;color:#c1d5e2;font-size:11px}
 .game-mode .text-button {margin-right:4px;font-size:12px}
 .game-controls .icon-button {width:34px;height:34px}
-.speed {min-height:34px;width:56px}
+.speed {min-height:34px;width:59px;padding-right:4px}
 .mission-header {display:grid;grid-template-columns:1.04fr .9fr 1.72fr 1.27fr .87fr .82fr;align-items:stretch;margin-bottom:12px;min-height:77px;padding:9px 4px}
 .mission-header>div {display:flex;align-items:center;gap:10px;padding:0 14px;border-right:1px solid #304059}
 .mission-header>div:last-child {border-right:0}
@@ -142,6 +142,11 @@ input::placeholder {color:#8298ae}
 .mission-metric svg {color:#88b9cf}
 .mission-metric em {color:#98adc4;font-size:11px;font-style:normal;font-weight:600}
 .mission-metric.red strong {color:var(--red)}
+.incident-jump {display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;padding:0 14px;border-radius:7px}
+.incident-jump:hover {background:#24384d}
+.incident-jump.active svg {color:var(--gold)}
+.counter-change {animation:counter-change .34s ease-out}
+@keyframes counter-change {from{color:var(--cyan)}to{color:var(--text)}}
 .countdown strong {color:var(--red);animation:pulse .8s ease-in-out infinite}
 @keyframes pulse {50%{opacity:.5}}
 .ops-grid {display:grid;grid-template-columns:minmax(192px,.88fr) minmax(0,3fr) minmax(240px,1.19fr);gap:12px;align-items:start}
@@ -279,6 +284,7 @@ input::placeholder {color:#8298ae}
 .region-metrics small,.report-stats small {color:var(--muted);font-size:11px}
 .region-metrics strong {font-size:16px}
 .region-fleet {margin-bottom:12px;color:#acc6d8;font-size:12px}
+.region-incidents {margin:0 0 12px;padding-left:18px;color:#ffd39d}
 .operations-list {display:grid;gap:7px}
 .operations-list h3,.content-card h2 {display:flex;align-items:center;gap:7px}
 .operations-list h3 {font-size:15px}
@@ -369,7 +375,7 @@ th {color:var(--muted);font-weight:650}
   .app-header>div,.menu {width:calc(100% - 48px)}
   .hero {padding-left:32px;padding-right:32px}
   .hero-coordinate {right:32px}
-  .mission-header>div {padding:0 9px}
+  .mission-header>div,.incident-jump {padding:0 9px}
   .map-help {display:none}
 }
 @media (max-width:995px) {
@@ -383,7 +389,7 @@ th {color:var(--muted);font-weight:650}
   .incident-panel {grid-column:1/-1}
   .incident-list {grid-template-columns:repeat(auto-fit,minmax(195px,1fr));max-height:none}
   .mission-header {grid-template-columns:repeat(6,minmax(0,1fr));padding-top:8px;padding-bottom:8px}
-  .mission-header>div {padding:0 7px;gap:5px}
+  .mission-header>div,.incident-jump {padding:0 7px;gap:5px}
   .mission-header small {font-size:8.5px}
   .mission-header strong {font-size:17px}
   .mission-clock strong {font-size:23px}
@@ -422,17 +428,17 @@ th {color:var(--muted);font-weight:650}
   .game-shell {width:calc(100% - 16px);padding-top:8px}
   .game-mode>span {display:none}
   .game-controls {gap:5px}
-  .mission-header {grid-template-columns:repeat(3,minmax(0,1fr));padding:0 3px;row-gap:4px}
-  .mission-header>div {min-height:42px}
+  .mission-header {grid-template-columns:repeat(3,minmax(0,1fr));padding:0 3px;row-gap:4px;position:sticky;top:2px;z-index:3}
+  .mission-header>div,.incident-jump {min-height:42px}
   .mission-header>div:nth-child(3) {border:0}
-  .mission-header>div:nth-child(n+4) {border-top:1px solid var(--line)}
+  .mission-header>:nth-child(n+4) {border-top:1px solid var(--line)}
   .mission-metric em {font-size:9px}
   .mission-progress b {font-size:11px}
   .mission-progress small span svg {display:none}
   .ops-grid {grid-template-columns:minmax(0,1fr);gap:8px}
   .map-column {grid-column:1;grid-row:1}
   .resource-panel {grid-row:2}
-  .incident-panel {grid-row:3}
+  .incident-panel {grid-row:3;scroll-margin-top:100px}
   .world-map {min-height:0}
   .map-footer {padding:7px}
   .legend {gap:7px}

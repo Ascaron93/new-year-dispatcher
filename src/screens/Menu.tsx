@@ -32,7 +32,7 @@ export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => vo
         <div className="brief-title"><span><Radio size={18}/></span><div><h2>Выход на смену</h2><p>31 декабря · 18:00</p></div></div>
         <label htmlFor="call-sign">Игровое имя</label>
         <div className="input-wrap"><UserRound size={16}/><input id="call-sign" name="callsign" placeholder="Ваш позывной" value={name} maxLength={48}
-          autoComplete="off" onChange={event => rename(event.target.value)} aria-invalid={touched && invalid}/></div>
+          autoComplete="off" onChange={event => rename([...event.target.value].slice(0,24).join(''))} aria-invalid={touched && invalid}/></div>
         <div className="mode-selector" role="group" aria-label="Режим операции">
           <button type="button" aria-pressed={mode==='practice'} onClick={() => setMode('practice')}>Тренировка</button>
           <button type="button" aria-pressed={mode==='ranked'} onClick={() => setMode('ranked')}>В рейтинг</button>
