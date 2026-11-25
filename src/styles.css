@@ -474,7 +474,7 @@ th {color:var(--muted);font-weight:650}
   .report-actions button {font-size:11px;padding:6px;min-height:33px}
   .form-grid {grid-template-columns:1fr 1fr}
 }
-@media (min-width:681px) and (max-width:1130px), (max-width:380px) {
+@media (min-width:681px) and (max-width:1130px), (max-width:430px) {
   .resource-data>span:first-child {display:grid;gap:1px}
   .resource-data small {white-space:normal;overflow-wrap:anywhere}
 }
