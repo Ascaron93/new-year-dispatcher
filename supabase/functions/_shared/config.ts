@@ -78,7 +78,7 @@ export function stageAt(second: number) {
 }
 
 export function gameTime(second: number) {
-  const minutes = (18 * 60 + second) % 1440
+  const minutes = second % 1440
   return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
 

@@ -4,7 +4,8 @@ import { act, createGame, raiseIncident } from '../../supabase/functions/_shared
 import { INCIDENTS } from '../../supabase/functions/_shared/events.ts'
 import { replay } from '../../supabase/functions/_shared/replay.ts'
 import { score } from '../../supabase/functions/_shared/scoring.ts'
-import { createRadio, incidentVoice, observeRadio } from '../../src/story/communications.ts'
+import { createRadio, incidentDispatch, incidentVoice, observeRadio } from '../../src/story/communications.ts'
+import { firstTransfer, firstReassignment, shiftSeed } from '../../supabase/functions/_shared/shift.ts'
 import { endings } from '../../src/story/endings.config.ts'
 import type { EndingFacts } from '../../src/story/endings.config.ts'
 import { finale, selectEnding, situation } from '../../src/story/situation.ts'
@@ -49,7 +50,27 @@ describe('Повествование',()=>{
       const voice=incidentVoice(game.seed,item)
       expect(voice?.text).toBeTruthy()
       expect(incidentVoice(game.seed,item)).toEqual(voice)
+      if (template.severity>0) {
+        const weather=['storm','airspace'].includes(template.id)
+        expect(incidentDispatch(game,item).speaker).toBe(weather?'weather':'grinch')
+      }
     }
+  })
+
+  it('первый учебный инцидент разрешается обычной директивой и проходит серверное воспроизведение',()=>{
+    const game=createGame(shiftSeed())
+    expect(act(game,firstTransfer)).toBeNull()
+    expect(act(game,{type:'endTurn'})).toBeNull()
+    expect(act(game,firstReassignment)).toBeNull()
+    expect(act(game,{type:'operate',id:'boost',region:'oc'})).toBeNull()
+    expect(act(game,{type:'endTurn'})).toBeNull()
+    const item=game.incidents[0]
+    expect(item).toMatchObject({template:'navigation',region:'oc'})
+    expect(incidentDispatch(game,item,true).speaker).toBe('rudolph')
+    expect(incidentDispatch(game,item,false).speaker).toBe('grinch')
+    expect(act(game,{type:'resolve',id:item.id,choice:1})).toBeNull()
+    while (game.second<RULES.duration) expect(act(game,{type:'endTurn'})).toBeNull()
+    expect(replay(game.seed,game.actions).result).toEqual(score(game))
   })
 
   it('наблюдение за партией сохраняет состояние, события, RNG, очки и серверное воспроизведение',()=>{

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { playerName } from '../../supabase/functions/_shared/config.ts'
 
 export type Settings = { master: number; music: number; effects: number; muted: boolean; motion: boolean }
-export type RecordEntry = { id: string; date: string; points: number; rate: number; errors: number; title: string; mode: 'practice' | 'ranked' }
+export type RecordEntry = { id: string; date: string; points: number; rate: number; errors: number; title: string; mode: 'practice' | 'ranked' | 'offline' }
 type Profile = {
   name: string; settings: Settings; games: number; points: number; best: number; titles: string[];
   history: RecordEntry[]; tutorial: boolean; guideSeen: boolean; published: {session:string;result:string}[];
@@ -20,7 +20,7 @@ const unit = (value: unknown): value is number => typeof value === 'number' && v
 const natural = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0
 const isRecord = (entry: RecordEntry) => !!entry && typeof entry.id === 'string' && typeof entry.date === 'string' &&
   natural(entry.points) && unit(entry.rate) && unit(entry.errors) && typeof entry.title === 'string' &&
-  ['ranked','practice'].includes(entry.mode)
+  ['ranked','practice','offline'].includes(entry.mode)
 
 function load(): Profile {
   try {

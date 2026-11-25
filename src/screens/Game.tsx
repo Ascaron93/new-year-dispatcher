@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, AudioLines, Bolt, CheckCircle2, ChevronDown, ChevronRight, Clock3, Coins,
+  AlertTriangle, ArrowLeft, ArrowRight, AudioLines, Bolt, CheckCircle2, ChevronDown, ChevronRight, Clock3,
   Crosshair, Factory, Gift, ListFilter, MapPin, MessageSquareText, Package, Radio, RotateCcw,
   Settings2, Shield, Snowflake, SquareActivity, Truck, UsersRound, Wrench,
 } from 'lucide-react'
@@ -9,9 +9,10 @@ import { gameTime, REGIONS, RULES, TOTAL_TURNS } from '../../supabase/functions/
 import { crewAt, progress, productionRate, regionName, turnNumber } from '../../supabase/functions/_shared/engine.ts'
 import { catalog, consequences, severityName } from '../../supabase/functions/_shared/events.ts'
 import type { Directive, Game, RegionId } from '../../supabase/functions/_shared/types.ts'
-import { costText, deadlineText, ElfControls, MagicControls, OperationButton, RegionDetails, StockControls } from '../components/Operations.tsx'
+import { Cost, deadlineText, ElfControls, MagicControls, OperationButton, RegionDetails, StockControls } from '../components/Operations.tsx'
 import { GameGuide } from '../components/GameGuide.tsx'
-import type { GuideStep } from '../components/GameGuide.tsx'
+import { CoinStack, Gold } from '../components/Gold.tsx'
+import { firstReassignment, firstTransfer } from '../../supabase/functions/_shared/shift.ts'
 import { Modal, SettingsFields, SoundButton } from '../components/ui.tsx'
 import { WorldMap } from '../components/Map.tsx'
 import { RadioDialog, RadioPortrait } from '../components/RadioDialog.tsx'
@@ -23,6 +24,8 @@ import { incidentDispatch, radioLog, radioPages, storyCopy } from '../story/comm
 import type { Dispatch } from '../story/communications.ts'
 import { situation } from '../story/situation.ts'
 import { atmosphereRules, characters, departments, world } from '../story/world.config.ts'
+import { guideCues, welcome } from '../story/guide.config.ts'
+import { chapterLines } from '../story/communications.config.ts'
 
 type Tool = keyof typeof departments
 
@@ -35,7 +38,7 @@ function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
     {key:'transport',name:'Сани',value:ready+' / '+game.crews.length,detail:transit+' в пути · '+crewAt(game,'base').length+' на базе',icon:Truck,color:'cyan'},
     {key:'transport',name:'Олени',value:(ready*4)+' / '+(game.crews.length*4),detail:resting*4+' на отдыхе',icon:Snowflake,color:'sky'},
     {key:'elves',name:'Эльфы',value:number(game.elves.reduce((a,b)=>a+b,0)),detail:game.elves[4]+' в резерве',icon:UsersRound,color:'violet'},
-    {key:'budget',name:'Бюджет',value:number(game.budget),detail:'кредиты',icon:Coins,color:'gold'},
+    {key:'budget',name:'Бюджет',value:<Gold amount={game.budget}/>,detail:'Золотые монеты',icon:CoinStack,color:'gold'},
     {key:'magic',name:'Магия',value:number(game.magic)+' / 100',detail:'заряд контура',icon:Bolt,color:'violet',bar:game.magic},
     {key:'morale',name:'Мораль',value:pct(game.morale/100),detail:'состояние смены',icon:AudioLines,color:'green',bar:game.morale},
     {key:'integrity',name:'Инфраструктура',value:pct(game.integrity/100),detail:'работоспособность',icon:Factory,color:'cyan',bar:game.integrity},
@@ -51,17 +54,17 @@ function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
   </section>
 }
 
-function IncidentFeed({game,send,read}:{game:Game;send:(value:Directive)=>boolean;read:(message:Dispatch)=>void}) {
+function IncidentFeed({game,send,read,opening}:{game:Game;send:(value:Directive)=>boolean;read:(message:Dispatch)=>void;opening?:number}) {
   const [by,setBy] = useState('severity')
   const items = [...game.incidents].sort((a,b)=>by==='time' ? a.deadline-b.deadline : catalog[b.template].severity-catalog[a.template].severity || a.deadline-b.deadline)
-  return <section className="panel incident-panel" id="incident-feed" tabIndex={-1} aria-label={world.inbox}>
+  return <section className="panel incident-panel" id="incident-feed" tabIndex={-1} aria-label={world.inbox} data-guide-target="incidents">
     <header className="panel-heading"><div><span className="panel-emblem incident-emblem"><Radio size={18}/></span><div><h2>{world.inbox}</h2><p>Канал подразделений</p></div></div><span className="incident-count">{items.length}</span></header>
     <label className="incident-sort"><ListFilter size={14}/><select aria-label="Сортировка донесений" value={by} onChange={event=>setBy(event.target.value)}><option value="severity">По критичности</option><option value="time">По сроку решения</option></select></label>
     <div className="incident-list">
       {!items.length && <div className="incident-empty"><span><Shield size={27}/></span><strong>Эфир чист</strong><p>Сигналы появятся здесь. Пока проверьте прогноз по регионам.</p></div>}
       {items.map(item=>{
         const event = catalog[item.template]
-        const message=incidentDispatch(game,item)
+        const message=incidentDispatch(game,item,item.id===opening)
         const speaker=characters[message.speaker]
         return <motion.article layout="position" className={'incident-card severity-'+event.severity} key={item.id}>
           <div className="incident-meta"><span><i/>{severityName[event.severity]}</span><span><Clock3 size={12}/>{deadlineText(item.deadline-game.second)}</span></div>
@@ -71,10 +74,10 @@ function IncidentFeed({game,send,read}:{game:Game;send:(value:Directive)=>boolea
             <span><strong>{speaker.name}</strong><small>{speaker.role}</small></span><time>{gameTime(item.raised)}</time><ChevronRight size={14}/>
           </button>
           <p>{message.text}</p><p className="expiry">Без решения · {consequences(event.expire)}</p>
-          <div className="incident-choices">{event.choices.map((choice,index)=><button type="button" key={choice.label}
+          <div className="incident-choices" data-guide-target={item.id===opening?'first-incident':undefined}>{event.choices.map((choice,index)=><button type="button" key={choice.label}
             onClick={()=>send({type:'resolve',id:item.id,choice:index})} disabled={!game.actionPoints || game.budget<(choice.cash??0) || game.magic<(choice.magic??0)}>
             <span><strong>{storyCopy(choice.label)}</strong><small>{storyCopy(choice.detail)}</small></span>
-            <span className="choice-price">{costText(1,choice.cash,choice.magic)}</span>
+            <span className="choice-price"><Cost actions={1} cash={choice.cash} magic={choice.magic}/></span>
           </button>)}</div>
         </motion.article>
       })}
@@ -100,110 +103,136 @@ function Journal({game,dispatches,read}:{game:Game;dispatches:readonly Dispatch[
 }
 
 export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,dismissIncoming}: {
-  onHome:()=>void;onRestart:(guide:boolean)=>void;motionEnabled:boolean;dispatches:readonly Dispatch[]
+  onHome:()=>void;onRestart:()=>void;motionEnabled:boolean;dispatches:readonly Dispatch[]
   incoming?:Dispatch;dismissIncoming:()=>void
 }) {
   const current = useSession(state=>state.current)!
-  const {game,mode} = current
+  const {game,ranked,guiding} = current
   const [region,setRegion] = useState<RegionId | null>(null)
   const [lastRegion,setLastRegion] = useState<RegionId>('eu')
   const [tool,setTool] = useState<Tool | null>(null)
   const [dialog,setDialog] = useState<'settings'|'leave'|'restart' | null>(null)
-  const [guide,setGuide] = useState<GuideStep|null>(current.guide?'actions':null)
+  const [guideIndex,setGuideIndex] = useState(-1)
   const [notice,setNotice] = useState('')
-  const [lastDelivery,setLastDelivery] = useState<number|null>(null)
   const [reading,setReading] = useState<Dispatch | null>(null)
-  const message=reading??incoming
+  const cue=guiding?guideCues[guideIndex]:undefined
+  const guide=cue?.id
+  const message=guiding?undefined:reading??incoming
   const total = progress(game)
-  const {chapter,pressure}=situation(game)
+  const view=situation(game)
+  const {chapter,pressure}=view
   const turn = turnNumber(game)
   const due = game.incidents.filter(item=>item.deadline-game.second<=RULES.turnMinutes).length
+  const opening=game.incidents.find(item=>item.template==='navigation'&&item.region==='oc'&&item.raised<=2*RULES.turnMinutes)
+  const inline=guide==='transfer'||guide==='elfTransfer'||guide==='boost'
 
   function select(id:RegionId) {
+    if(guiding&&(guide!=='map'||id!=='eu')) return
     setRegion(id);setLastRegion(id)
-    if (guide==='actions'||guide==='map') setGuide('transfer')
+    if (guide==='map') advance()
+  }
+  function openTool(value:Tool) {
+    if(guiding&& !((guide==='elves'&&value==='elves')||(guide==='magic'&&value==='magic'))) return
+    setNotice('');setTool(value)
+    if (guiding) advance()
   }
   function send(action:Directive) {
-    const incidentsBefore = game.incidents.length
+    if (guiding) {
+      switch (guide) {
+        case 'transfer': if (action.type!=='move') return false;action=firstTransfer;break
+        case 'elfTransfer': if (action.type!=='elves') return false;action=firstReassignment;break
+        case 'boost': if (action.type!=='operate'||action.id!=='boost') return false;break
+        case 'incident': if (action.type!=='resolve'||action.id!==opening?.id) return false;break
+        default: return false
+      }
+    }
     const error = useSession.getState().directive(action)
     if (error) {setNotice(storyCopy(error));sound('error');return false}
     setNotice('')
     if (action.type==='move') sound('move')
     else if (action.type==='operate' && ['boost','teleport','clear','restore','airlift'].includes(action.id)) sound('magic')
     else if (action.type==='resolve') sound('resolve')
-    if ((guide==='map'||guide==='transfer') && action.type==='move') {
-      closeTools();setGuide('firstTurn')
-    } else if (guide==='elves' && action.type==='elves') {
-      closeTools();setGuide('magic')
-    } else if (guide==='magic' && action.type==='operate' && action.id==='boost') {
-      closeTools();setGuide('incident')
-    } else if (guide==='incident' && game.incidents.length<incidentsBefore) {
-      closeTools();setGuide('finish')
-    }
+    if (guiding) {closeTools();advance()}
     return true
   }
   function endTurn() {
-    const before = total.delivered
+    if(guiding&&guide!=='endFirst'&&guide!=='endSecond') return
     const error = useSession.getState().directive({type:'endTurn'})
     if (error) {setNotice(storyCopy(error));return}
-    setNotice('');setLastDelivery(progress(game).delivered-before)
-    if (guide==='firstTurn') setGuide('elves')
+    setNotice('')
+    if (guide==='endSecond'&&!game.incidents.some(item=>item.template==='navigation'&&item.region==='oc')) finishGuide(false)
+    else if(guiding) advance()
   }
   const closeTools = () => {setTool(null);setRegion(null);setNotice('')}
+  function advance() {
+    if(guide==='finish') finishGuide(true)
+    else setGuideIndex(index=>index+1)
+  }
   function finishGuide(completed:boolean) {
     useProfile.getState().finishGuide(completed)
-    setGuide(null)
+    useSession.getState().endGuide()
   }
-  const renderGuide = (inline=false) => guide && <GameGuide step={guide} game={game} inline={inline}
-    advance={()=>guide==='finish'?finishGuide(true):setGuide('map')} skip={()=>finishGuide(false)}/>
+  const rudolph=guide==='rudolphFirst'&&(dispatches.find(item=>item.speaker==='rudolph'&&item.second===game.second)?.text
+    ??chapterLines.departure.calm[0]({game,view}))
+  const guidance=cue&&<GameGuide key={guide} cue={rudolph?{...cue,pages:[rudolph]}:cue} second={game.second}
+    targetKey={guide==='boost'?lastRegion:undefined} advance={advance}
+    skip={guideIndex>=2?()=>finishGuide(false):undefined}/>
 
-  return <main className="game-shell" data-chapter={chapter.id} data-under-pressure={pressure>=atmosphereRules.alertPressure?'yes':'no'}>
+  return <main className="game-shell" data-guiding={guiding?'yes':undefined} data-chapter={chapter.id} data-under-pressure={pressure>=atmosphereRules.alertPressure?'yes':'no'}>
     <div className="game-chrome">
       <div className="game-mode"><button type="button" className="text-button" onClick={()=>setDialog('leave')}><ArrowLeft size={15}/>В меню</button>
-        <span><i/>{mode==='practice'?'Тренировка':'Рейтинговая смена'}</span></div>
+        <span><i/>Рейтинговая смена{!ranked?' · Без публикации':''}</span></div>
       <div className="game-controls">
-        {mode==='practice' && <button type="button" className="icon-button" aria-label="Перезапуск" title="Перезапуск" onClick={()=>setDialog('restart')}><RotateCcw size={16}/></button>}
+        {!ranked && <button type="button" className="icon-button" aria-label="Перезапуск" title="Перезапуск" onClick={()=>setDialog('restart')}><RotateCcw size={16}/></button>}
         <SoundButton/><button type="button" className="icon-button" aria-label="Настройки смены" title="Настройки" onClick={()=>setDialog('settings')}><Settings2 size={18}/></button>
       </div>
     </div>
     <div className="turn-hud">
     <div className="turn-toolbar panel">
-      <div className="turn-actions" role="status" data-guide-target="actions"><Bolt size={18}/><strong>Действия {game.actionPoints} / {RULES.actionsPerTurn}</strong>
+      <div className="shift-clock" data-guide-target="shift-clock">
+      <div className="turn-actions" role="status"><Bolt size={18}/><strong>Действия {game.actionPoints} / {RULES.actionsPerTurn}</strong>
         <span className="action-slots" aria-hidden="true">{Array.from({length:RULES.actionsPerTurn},(_,i)=><i key={i} className={i<game.actionPoints?'available':''}/>)}</span></div>
-      {due>0 ? <button type="button" className="turn-warning" onClick={()=>document.getElementById('incident-feed')?.focus()}><AlertTriangle size={15}/> Истекают в этом ходу · {due}</button>
-        : <span className="turn-note">{lastDelivery===null ? 'Игровые часы продвигаются на 15 минут за ход' : 'За прошлый ход доставлено '+number(lastDelivery)}</span>}
+      <div className="mission-clock"><span className="metric-icon"><Clock3 size={18}/></span><div><small>ХОД</small><strong aria-label={'Ход '+turn+' из '+TOTAL_TURNS}>{turn}<em> / {TOTAL_TURNS}</em></strong></div></div>
+      <div className="mission-time" role="group" aria-label="Временная шкала с 00:00 до 06:00">
+        <div className="timeline-heading"><small>{chapter.title}</small><strong>{gameTime(game.second)}</strong></div>
+        <div className="timeline-track" aria-hidden="true"><i style={{width:game.second/RULES.duration*100+'%'}}/></div>
+        <div className="timeline-hours">{Array.from({length:7},(_,hour)=><time key={hour}>{gameTime(hour*60)}</time>)}</div>
+      </div>
+      </div>
       <button type="button" className="primary end-turn" data-guide-target="end-turn" onClick={endTurn}>Завершить ход <ArrowRight size={17}/></button>
     </div>
     <div className="mission-header panel">
-      <div className="mission-clock"><span className="metric-icon"><Clock3 size={23}/></span><div><small>ХОД</small><strong aria-label={'Ход '+turn+' из '+TOTAL_TURNS}>{turn}<em> / {TOTAL_TURNS}</em></strong></div></div>
-      <div className="mission-time"><small>{chapter.title}</small><strong>{gameTime(game.second)}</strong></div>
       <div className="mission-progress" data-guide-target="plan"><small><span className="plan-label"><Crosshair size={13}/> ВЫПОЛНЕНИЕ ПЛАНА</span><span className="plan-short">ПЛАН</span><b>{pct(total.rate,1)}</b></small>
         <div className="progress-track" role="progressbar" aria-label="Выполнение плана" aria-valuenow={Math.round(total.rate*100)}><i style={{width:(total.rate*100)+'%'}}/></div></div>
       <div className="mission-metric"><Gift size={18}/><div><small>ДОСТАВЛЕНО</small><strong key={total.delivered} className="counter-change">{number(total.delivered)} <em>/ {number(total.orders)}</em></strong></div></div>
       <div className={'mission-metric'+(total.errorRate>RULES.errorGoal?' red':'')}><SquareActivity size={18}/><div><small>ОШИБКИ</small><strong>{pct(total.errorRate,1)}</strong></div></div>
       <button type="button" className={'mission-metric incident-jump'+(game.incidents.length?' active':'')} aria-label={'К донесениям · '+game.incidents.length}
-        onClick={()=>document.getElementById('incident-feed')?.focus()}><AlertTriangle size={18}/><span><small>ДОНЕСЕНИЯ</small><strong>{game.incidents.length}</strong></span></button>
+        onClick={()=>document.getElementById('incident-feed')?.focus()}><AlertTriangle size={18}/><span><small>ДОНЕСЕНИЯ</small><strong>{game.incidents.length}</strong>{due>0&&<small className="incident-due">Истекают · {due}</small>}</span></button>
     </div>
     </div>
     <div className="ops-grid">
-      <ResourcePanel game={game} open={value=>{setNotice('');setTool(value)}}/>
+      <ResourcePanel game={game} open={openTool}/>
       <div className="map-column"><WorldMap game={game} selected={region ?? lastRegion} onSelect={select} animated={motionEnabled}/>
-        <div className="compact-regions">{REGIONS.map(item=><button key={item.id} type="button" className="secondary" data-guide-target={item.id==='eu'?'europe':undefined} onClick={()=>select(item.id)}>{item.short}</button>)}</div>
+        <div className="compact-regions" data-guide-target="compact-regions">{REGIONS.map(item=><button key={item.id} type="button" className="secondary" data-guide-target={item.id==='eu'?'europe':undefined} onClick={()=>select(item.id)}>{item.short}</button>)}</div>
         <Journal game={game} dispatches={dispatches} read={setReading}/></div>
-      <IncidentFeed game={game} send={send} read={setReading}/>
+      <IncidentFeed game={game} send={send} read={setReading} opening={guiding?opening?.id:undefined}/>
     </div>
-    {!region && !tool && !dialog && renderGuide()}
+    {guiding&&guideIndex===-1&&<Modal title={welcome.title} close={advance}>
+      <div className="welcome-copy"><p><strong>{welcome.date}</strong></p>
+        {welcome.paragraphs.map(paragraph=><p key={paragraph}>{paragraph}</p>)}
+        <p><strong>{welcome.signoff}</strong></p></div>
+      <div className="button-row"><button type="button" className="primary" onClick={advance}>Далее <ArrowRight size={17}/></button></div>
+    </Modal>}
+    {!inline&&guidance}
     {notice && !tool && !region && <div role="alert" className="toast error">{notice}</div>}
-    {region && <Modal title={regionName(region)} close={closeTools}>
-      {guide==='transfer' && renderGuide(true)}
+    {region && <Modal title={regionName(region)} close={closeTools} guidance={guide==='transfer'?guidance:undefined}>
       <p className="modal-actions-left">Действия {game.actionPoints} / {RULES.actionsPerTurn}</p>
       <RegionDetails key={region} id={region} game={game} send={send}/>
       {notice && <p className="form-note error" role="alert">{notice}</p>}
     </Modal>}
-    {tool && <Modal title={departments[tool]} close={closeTools}>
-      {((guide==='elves'&&tool==='elves')||(guide==='magic'&&tool==='magic')||(guide==='transfer'&&tool==='transport')) && renderGuide(true)}
+    {tool && <Modal title={departments[tool]} close={closeTools} guidance={inline?guidance:undefined}>
       <p className="modal-actions-left">Действия {game.actionPoints} / {RULES.actionsPerTurn}</p>
-      {(tool==='transport'||tool==='magic') && <label className="tool-region">Регион<select value={lastRegion} onChange={event=>setLastRegion(event.target.value as RegionId)}>{REGIONS.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
+      {(tool==='transport'||tool==='magic') && <label className="tool-region" data-guide-target="magic-region">Регион<select aria-label="Регион" value={lastRegion} onChange={event=>setLastRegion(event.target.value as RegionId)}>{REGIONS.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
       {tool==='transport' && <RegionDetails key={lastRegion} id={lastRegion} game={game} send={send}/>}
       {tool==='elves' && <ElfControls game={game} send={send}/>}
       {(tool==='budget'||tool==='stock') && <StockControls game={game} send={send}/>}
@@ -214,7 +243,7 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
     </Modal>}
     {dialog && <Modal title={dialog==='settings'?'Настройки':dialog==='leave'?'Покинуть смену?':'Начать смену заново?'} close={()=>setDialog(null)}>
       {dialog==='settings'?<SettingsFields/>:<><p className="muted">Текущий результат не сохранится.</p><div className="button-row"><button type="button" className="secondary" onClick={()=>setDialog(null)}>Продолжить игру</button>
-        <button type="button" className="primary" onClick={dialog==='leave'?onHome:()=>onRestart(guide!==null)}><CheckCircle2 size={16}/> {dialog==='leave'?'Выйти':'Перезапустить'}</button></div></>}
+        <button type="button" className="primary" onClick={dialog==='leave'?onHome:onRestart}><CheckCircle2 size={16}/> {dialog==='leave'?'Выйти':'Перезапустить'}</button></div></>}
     </Modal>}
     {message&&<RadioDialog key={message.id} speaker={message.speaker} second={message.second} title={message.title}
       pages={radioPages(message.text)} close={reading?()=>setReading(null):dismissIncoming}/>}

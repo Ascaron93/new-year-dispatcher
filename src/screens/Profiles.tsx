@@ -74,7 +74,7 @@ export function StatsScreen({back}:{back:()=>void}) {
       <div className="panel summary-box" key={label}><Activity size={20}/><div><small>{label}</small><strong>{number(Number(value))}</strong></div></div>)}</div>
     <section className="panel content-card"><h2>Последние смены</h2>
       {profile.history.length ? <div className="table-wrap"><table><thead><tr><th>Дата</th><th>Режим</th><th>Баллы</th><th>Доставка</th><th>Ошибки</th><th>Звание</th></tr></thead>
-      <tbody>{profile.history.map(item=><tr key={item.id}><td>{dateText(item.date)}</td><td>{item.mode==='practice'?'Тренировка':'Рейтинг'}</td>
+      <tbody>{profile.history.map(item=><tr key={item.id}><td>{dateText(item.date)}</td><td>{item.mode==='ranked'?'Рейтинг':'Без публикации'}</td>
       <td>{number(item.points)}</td><td>{pct(item.rate,1)}</td><td>{pct(item.errors,1)}</td><td>{item.title}</td></tr>)}</tbody></table></div> : <p className="muted">Завершите первую смену, чтобы увидеть результат.</p>}
     </section>
     <section className="panel content-card"><h2>Управленческие звания</h2>

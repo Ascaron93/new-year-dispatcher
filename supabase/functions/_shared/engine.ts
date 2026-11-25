@@ -32,7 +32,7 @@ export function createGame(seed: number): Game {
     lateDeliveries:0, cooldown:{},
   }
   for (const region of REGIONS) for (let i = 0; i < region.sleds; i++) addCrew(game, region.id)
-  message(game,'Дед Мороз','Коллеги, подарки должны быть доставлены к полуночи. Центр, вы в эфире.')
+  message(game,'Дед Мороз','Коллеги, подарки должны быть доставлены к шести утра. Центр, вы в эфире.')
   record(game)
   return game
 }
@@ -290,10 +290,10 @@ export function tick(game: Game) {
   if (game.second % 43 === 0) operationalMessage(game)
   if (game.second >= game.nextIncident && game.second <= RULES.duration - RULES.turnMinutes) spawnIncident(game)
   if (game.second === RULES.duration) {
-    for (const item of [...game.incidents]) endIncident(game,item,false,catalog[item.template].expire,'Не решено к полуночи')
+    for (const item of [...game.incidents]) endIncident(game,item,false,catalog[item.template].expire,'Не решено к шести утра')
     game.history.pop()
     record(game)
-    message(game,'Дед Мороз','Полночь. Операция завершена.','good')
+    message(game,'Дед Мороз','Шесть утра. Смена завершена.','good')
   }
 }
 

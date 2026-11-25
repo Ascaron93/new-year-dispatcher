@@ -135,7 +135,7 @@ export const INCIDENTS = [
   incident('behind','Производство отстаёт','План выпуска требует дополнительной смены.','base',2,20,{morale:-4},[
     pick('Ввести сверхурочные','Выпуск +40% на 30 мин, мораль −15, ошибки +1,7 п.п.',{morale:-15,mod:[{key:'production',value:.4,seconds:30},{key:'errors',value:.017,seconds:30}]}),
     pick('Привлечь подрядчиков','Выпуск +25% на 45 мин, ошибки +0,7 п.п.',{mod:[{key:'production',value:.25,seconds:45},{key:'errors',value:.007,seconds:45}]},15000),
-    pick('Оптимизировать упаковку','Выпуск +15% до полуночи, ошибки +1,2 п.п.',{mod:[{key:'production',value:.15,seconds:360},{key:'errors',value:.012,seconds:360}]}),
+    pick('Оптимизировать упаковку','Выпуск +15% до шести утра, ошибки +1,2 п.п.',{mod:[{key:'production',value:.15,seconds:360},{key:'errors',value:.012,seconds:360}]}),
     pick('Сохранить ресурсы','Выпуск не изменится, мораль −4',{morale:-4},0,0,true),
   ]),
 ] as const

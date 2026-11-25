@@ -2,15 +2,14 @@ import { create } from 'zustand'
 import { RULES } from '../../supabase/functions/_shared/config.ts'
 import { act, createGame } from '../../supabase/functions/_shared/engine.ts'
 import { score } from '../../supabase/functions/_shared/scoring.ts'
+import { shiftSeed } from '../../supabase/functions/_shared/shift.ts'
 import type { Action, Game } from '../../supabase/functions/_shared/types.ts'
 import { useProfile } from './profile.ts'
 import { savePublication } from './ranking.ts'
 import type { RankedSession } from './ranking.ts'
 
-type Mode = 'practice' | 'ranked'
-type SessionOptions = {guide:boolean;ranked?:RankedSession}
 type Session = {
-  game: Game; mode: Mode; id: string; ranked?: RankedSession; guide: boolean;
+  game: Game; id: string; ranked?: RankedSession; guiding: boolean;
 }
 
 const interruptedKey = 'op2027.active'
@@ -29,7 +28,8 @@ function markActive(value: boolean) {
 
 type SessionStore = {
   current: Session | null;
-  start: (mode: Mode, options: SessionOptions) => void;
+  start: (ranked?: RankedSession) => void;
+  endGuide: () => void;
   directive: (action: Action) => string | null;
   stop: () => void;
 }
@@ -38,11 +38,14 @@ const uniqueId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)),val
 
 export const useSession = create<SessionStore>((set,get) => ({
   current:null,
-  start: (mode,{guide,ranked}) => {
-    const seed = ranked?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]
-    if (!guide) useProfile.getState().finishGuide(false)
+  start: ranked => {
+    const seed = ranked?.seed ?? shiftSeed()
     markActive(true)
-    set({current:{game:createGame(seed),id:ranked?.id ?? uniqueId(),mode,ranked,guide}})
+    set({current:{game:createGame(seed),id:ranked?.id ?? uniqueId(),ranked,guiding:true}})
+  },
+  endGuide: () => {
+    const current=get().current
+    if (current?.guiding) set({current:{...current,guiding:false}})
   },
   directive: action => {
     const current = get().current
@@ -54,7 +57,7 @@ export const useSession = create<SessionStore>((set,get) => ({
       markActive(false)
       const result = score(game)
       useProfile.getState().saveGame({id:current.id,date:new Date().toISOString(),points:result.points,
-        rate:result.rate,errors:result.errorRate,title:result.title,mode:current.mode})
+        rate:result.rate,errors:result.errorRate,title:result.title,mode:current.ranked?'ranked':'offline'})
       if (current.ranked) savePublication({session:current.ranked,actions:game.actions})
     }
     set({current:{...current}})

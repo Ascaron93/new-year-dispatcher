@@ -47,7 +47,7 @@ html:has(.radio-dialog[open]) {overflow:hidden}
   color:#8bdbf6;
 }
 .radio-portrait-symbol svg {width:45%;height:45%}
-.radio-heading,.radio-message,.radio-error,.radio-footer {grid-column:2}
+.radio-heading,.radio-message,.radio-footer {grid-column:2}
 .radio-heading {display:flex;align-items:center;gap:clamp(9px,1.5vw,17px);padding:0 0 12px;border-bottom:1px solid #346080}
 .radio-badge {
   display:grid;
@@ -94,10 +94,43 @@ html:has(.radio-dialog[open]) {overflow:hidden}
   .radio-heading {gap:7px;padding-bottom:0;border:0}
   .radio-badge {display:none}
   .radio-heading time {font-size:13px}
-  .radio-message,.radio-error,.radio-footer {grid-column:1/-1}
+.radio-message,.radio-footer {grid-column:1/-1}
   .radio-message {border-top:1px solid #346080;padding-top:10px;font-size:17px}
   .radio-next {min-width:104px;font-size:14px}
   .journal-author .radio-avatar-mini {display:none}
+}
+
+.radio-intrusion {
+  background:linear-gradient(115deg,#63121c,#ff5665 39%,#901b29 75%,#fc454e);
+  box-shadow:0 8px 37px #080204d9,0 0 22px #ff253c77;
+  animation:intrusion-arrival .46s ease-out both;
+}
+.radio-intrusion .radio-card {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:linear-gradient(180deg,#260b12 33%,#350d15ed 75%,#440c17d9),url('../assets/north-base.png') center 68% / cover;
+}
+.radio-intrusion .radio-heading,.radio-intrusion .radio-heading time,.radio-intrusion .radio-message {border-color:#81202d}
+.radio-intrusion .radio-heading p,.radio-intrusion .radio-heading time,.radio-intrusion .radio-subject,.radio-intrusion .radio-page {color:#ff949b}
+.radio-intrusion .radio-badge {color:#ffb4b8;background:#53101b;box-shadow:inset 0 0 10px #fa3c5280,inset 0 0 0 1px #9e2233}
+.radio-intrusion .radio-next {color:#26090e;background:#ff8089;border-color:#ffc0c4;box-shadow:0 0 16px #ff455b77}
+.radio-interference {
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(175deg,transparent 39%,#ff849a2e 46%,#ff405ab0 51%,transparent 54%);
+  opacity:0;animation:intrusion-scan .61s ease-out both;
+}
+@keyframes intrusion-arrival {
+  0% {opacity:.45;transform:translateY(9px) skewX(-2deg)}
+  48% {opacity:.88;transform:translateY(0) skewX(.6deg)}
+  100% {opacity:1;transform:none}
+}
+@keyframes intrusion-scan {
+  from {opacity:.65;transform:translateY(-55%)}
+  to {opacity:0;transform:translateY(55%)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .radio-intrusion,.radio-interference {animation:none}
 }
 @media (max-height:480px) and (min-width:621px) {
   .radio-card {grid-template-columns:clamp(90px,31dvh,164px) minmax(0,1fr)}

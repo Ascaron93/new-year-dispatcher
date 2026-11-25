@@ -9,12 +9,12 @@ import { Menu } from './screens/Menu.tsx'
 import type { Screen } from './screens/Menu.tsx'
 import { AboutScreen, RankingScreen, SettingsScreen, StatsScreen } from './screens/Profiles.tsx'
 import { ReportScreen } from './screens/Report.tsx'
-import { BlackoutScreen, BriefingScreen } from './screens/StoryScenes.tsx'
+import { BlackoutScreen } from './screens/StoryScenes.tsx'
 import { playerName, useProfile } from './services/profile.ts'
-import { openSession } from './services/ranking.ts'
+import { openSession, rankingEnabled } from './services/ranking.ts'
 import { interrupted, useSession } from './services/session.ts'
 import { enableAudio, musicFor, prepareMapMusic, setMusicSilence, sound } from './sound.ts'
-import { createRadio, incidentDispatch, observeRadio, storyCopy } from './story/communications.ts'
+import { createRadio, incidentDispatch, observeRadio } from './story/communications.ts'
 import type { Dispatch } from './story/communications.ts'
 import { radioLimits, radioText } from './story/communications.config.ts'
 import { finale, situation } from './story/situation.ts'
@@ -22,7 +22,6 @@ import { blackout } from './story/world.config.ts'
 
 export function App() {
   const [screen,setScreen] = useState<Screen>('menu')
-  const [request,setRequest] = useState<{ranked:boolean;guide:boolean}|null>(null)
   const [rankingBack,setRankingBack] = useState<'menu'|'report'>('menu')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState(interrupted?radioText.interruption:'')
@@ -59,6 +58,7 @@ export function App() {
         musicFor('start')
         return
       }
+      if (current.guiding!==previous.guiding) return
       const {game} = current
       const view=situation(game)
       const beforeRadio=radio.current??createRadio(game)
@@ -72,12 +72,12 @@ export function App() {
         const rows = game.log.filter(item=>item.id>old.message)
         const arrivals = game.incidents.filter(item=>item.id>old.message)
         if (game.second<RULES.duration) {
-          const messages=arrivals.map(item=>incidentDispatch(game,item))
+          const messages=arrivals.map(item=>incidentDispatch(game,item,current.guiding))
           const authored=hasDispatch?afterRadio.dispatches[0]:undefined
           if (authored&&!messages.some(item=>item.speaker===authored.speaker&&item.text===authored.text)) messages.push(authored)
           if (messages.length) {
             messages.sort((a,b)=>b.priority-a.priority||a.second-b.second)
-            setIncoming(queue=>[...queue,...messages])
+            if (!current.guiding) setIncoming(queue=>[...queue,...messages])
             setDispatches(history=>[...messages,...history].slice(0,radioLimits.history))
           }
         }
@@ -99,7 +99,7 @@ export function App() {
     return unsubscribe
   },[showReport])
   function home() {
-    useSession.getState().stop();setMusicSilence(false);musicFor('menu');setRequest(null);setError('');setScreen('menu')
+    useSession.getState().stop();setMusicSilence(false);musicFor('menu');setError('');setScreen('menu')
   }
   function navigate(target:Screen) {
     if (busy) return
@@ -115,25 +115,22 @@ export function App() {
     setEndingRead(true)
     showReport()
   }
-  function openBriefing(ranked:boolean,guide:boolean) {
-    setRequest({ranked,guide});setError('');setScreen('briefing')
-  }
   async function start() {
-    if (busy || !request) return
-    const {ranked,guide}=request
+    if (busy) return
     setError('')
-    if (!ranked) {useSession.getState().start('practice',{guide});setScreen('game');return}
-    const name = playerName(useProfile.getState().name)
-    if (!name) {setError('Проверьте игровое имя.');return}
+    if (!rankingEnabled) {useSession.getState().start();setScreen('game');window.scrollTo(0,0);return}
+    const name = playerName(useProfile.getState().name)||'Диспетчер'
     setBusy(true)
     const finishMusicPreparation = prepareMapMusic()
     try {
       const session = await openSession(name)
       if (session.version!==RULES.version) throw new Error('Версия игры изменилась. Обновите страницу и начните новую смену.')
-      useProfile.getState().rename(name)
-      useSession.getState().start('ranked',{ranked:session,guide});setScreen('game')
-    } catch (reason) {setError(reason instanceof Error?storyCopy(reason.message):'Не удалось начать рейтинговую смену.')}
-    finally {finishMusicPreparation();setBusy(false)}
+      useSession.getState().start(session)
+    } catch {
+      useSession.getState().start()
+    } finally {finishMusicPreparation();setBusy(false)}
+    window.scrollTo(0,0)
+    setScreen('game')
   }
 
   function unlockAudio(playClick = false) {
@@ -145,12 +142,9 @@ export function App() {
   }
 
   const inGame = screen==='game'
-  const openPage = screen==='menu'?<Menu navigate={navigate} start={openBriefing} busy={busy} error={error}/>:
-    screen==='briefing'?<BriefingScreen proceed={()=>void start()} back={home} busy={busy} error={error}/>:
-    inGame?<GameScreen key={sessionId} onHome={home} onRestart={guide=>{
-      window.scrollTo(0,0)
-      useSession.getState().start('practice',{guide})
-    }} motionEnabled={animated} dispatches={dispatches} incoming={incoming[0]} dismissIncoming={()=>setIncoming(queue=>queue.slice(1))}/>:
+  const openPage = screen==='menu'?<Menu navigate={navigate} start={()=>void start()} busy={busy} error={error}/>:
+    inGame?<GameScreen key={sessionId} onHome={home} onRestart={()=>void start()}
+      motionEnabled={animated} dispatches={dispatches} incoming={incoming[0]} dismissIncoming={()=>setIncoming(queue=>queue.slice(1))}/>:
     screen==='blackout' && game?<BlackoutScreen game={game} report={finishBlackout} animated={animated}/>:
     screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')} motionEnabled={animated}
       showEnding={!endingRead} dismissEnding={()=>setEndingRead(true)}/>:

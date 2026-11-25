@@ -1,0 +1,26 @@
+.welcome-copy {display:grid;gap:10px;color:#d0e1ef}
+.welcome-copy strong {color:#eaf5fc}
+.modal:has(.welcome-copy) {width:min(690px,calc(100% - 24px))}
+.guide-spotlight {position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
+.guide-spotlight path {fill:#02070ddd;pointer-events:visiblePainted}
+.guide-spotlight rect {fill:none;stroke:#ffe1a0;stroke-width:2;filter:drop-shadow(0 0 5px #ffd277b8)}
+.guide-radio {z-index:61}
+.guide-radio .radio-card {grid-template-columns:clamp(110px,15vw,155px) minmax(0,1fr);padding:12px 16px;row-gap:7px}
+.guide-radio .radio-heading {padding-bottom:6px}
+.guide-radio .radio-heading h2 {font-size:clamp(18px,2.25vw,28px)}
+.guide-radio .radio-badge {width:40px;height:40px}
+.guide-radio .radio-message {font-size:clamp(16px,1.55vw,21px);min-height:0}
+.guide-radio .radio-next {min-height:38px}
+.modal.guided-tool {inset:12px 0 auto;margin:0 auto;max-height:none;overflow:visible;padding:0}
+.modal.guided-tool::backdrop {background:transparent}
+.guide-tool-scroll {max-height:calc(100dvh - var(--guide-radio-height,235px) - 36px);padding:13px;overflow:auto}
+.guide-tool-scroll>header {margin-bottom:8px}
+.game-shell[data-guiding=yes] .turn-hud {position:relative;top:auto}
+.game-shell[data-guiding=yes] {padding-bottom:27dvh}
+.game-shell[data-guiding=yes] :is(.incident-panel,.map-panel,.resource,[data-guide-target=end-turn]) {scroll-margin-top:18px}
+@media (max-width:620px) {
+  .guide-radio .radio-card {grid-template-columns:50px minmax(0,1fr);padding:10px;gap:5px 9px}
+  .guide-radio .radio-heading {padding-bottom:0}
+  .guide-radio .radio-message {padding-top:5px;font-size:15px;line-height:1.36}
+  .game-shell[data-guiding=yes] {padding-bottom:40dvh}
+}

@@ -5,9 +5,11 @@ import { crewAt, deliveryRate, directiveCost, findRegion, forecast, regionName, 
 import { catalog } from '../../supabase/functions/_shared/events.ts'
 import type { Directive, Game, Location, Operation, RegionId } from '../../supabase/functions/_shared/types.ts'
 import { decimal, number, pct } from '../format.ts'
+import { Gold } from './Gold.tsx'
 
-export const costText = (actions: number,cash = 0,magic = 0) =>
-  [actions + (actions === 1 ? ' действие' : ' действия'),cash ? number(cash) + ' кр.' : '',magic ? magic + ' ⚡' : ''].filter(Boolean).join(' · ')
+export function Cost({actions,cash=0,magic=0}:{actions:number;cash?:number;magic?:number}) {
+  return <>{actions}{actions===1?' действие':' действия'}{cash!==0&&<> · <Gold amount={cash}/></>}{magic!==0&&' · '+magic+' ⚡'}</>
+}
 
 export const deadlineText = (minutes: number) => {
   const remaining = turnsFor(minutes)
@@ -25,7 +27,7 @@ export function OperationButton({game,id,region,from,send}: {
   return <button type="button" className="operation-button" data-guide-target={id==='boost'?'boost':undefined} disabled={wait > 0 || insufficient}
     onClick={() => send(action)}>
     <span><strong>{operation.label}</strong><small>{operation.detail}</small></span>
-    <span className={operation.magic ? 'operation-cost magic' : 'operation-cost'}>{wait > 0 ? 'Через '+wait+(wait===1?' ход':' хода') : costText(cost,operation.cash,operation.magic)}</span>
+    <span className={operation.magic ? 'operation-cost magic' : 'operation-cost'}>{wait > 0 ? 'Через '+wait+(wait===1?' ход':' хода') : <Cost actions={cost} cash={operation.cash} magic={operation.magic}/>}</span>
   </button>
 }
 
@@ -56,7 +58,7 @@ const options = (game:Game) => locations.map(({id,name}) => <option value={id} k
 export function Transfer({game,id,send}: {game:Game;id:RegionId;send:(action:Directive) => boolean}) {
   const [from,setFrom] = useState<Location>(id === 'na' ? 'eu' : 'na')
   const [to,setTo] = useState<Location>('base')
-  return <div className="operations-list">
+  return <div className="operations-list" data-guide-target="transfer-block">
     <h3><Compass size={16}/> Перевод экипажей</h3>
     <div className="transfer">
       <label>Откуда<select value={from} onChange={event=>setFrom(event.target.value as Location)}>{options(game)}</select></label>

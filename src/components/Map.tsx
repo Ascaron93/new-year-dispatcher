@@ -25,7 +25,7 @@ export function WorldMap({game,selected,onSelect,animated,finalSignal=false}: {
       weakSignal:syncLost||events.some(item=>mapEffects.disrupted.some(id=>id===item.template)),
       coverage:(region.delivered-region.errors)/region.orders}
   })
-  return <section className={'map-panel panel'+(finalSignal?' last-signal':'')} aria-label={world.map}>
+  return <section className={'map-panel panel'+(finalSignal?' last-signal':'')} aria-label={world.map} data-guide-target={onSelect?'map':undefined}>
     <header className="panel-heading"><div><span className="panel-emblem"><Radar size={19}/></span><div><h2>{world.map}</h2><p>Маршруты флота и сводки регионов</p></div></div><span className={'live'+(syncLost?' signal-weak':'')}><i/> {syncLost?'СБОЙ СИНХРОНИЗАЦИИ':'СВЯЗЬ АКТИВНА'}</span></header>
     <div className="map-viewport">
       <svg viewBox="0 0 932 394" className="world-map" role="group" aria-label="Шесть регионов доставки">

@@ -1,5 +1,6 @@
 import { ArrowRight, ClipboardCopy, Download, Gift, Medal, RotateCcw, Send, Sparkles, Trophy } from 'lucide-react'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { gameTime, REGIONS, RULES } from '../../supabase/functions/_shared/config.ts'
 import { score } from '../../supabase/functions/_shared/scoring.ts'
@@ -14,6 +15,7 @@ import { characters, world } from '../story/world.config.ts'
 import { radioPages, storyCopy } from '../story/communications.ts'
 import { WorldMap } from '../components/Map.tsx'
 import { RadioDialog, RadioPortrait } from '../components/RadioDialog.tsx'
+import { Gold } from '../components/Gold.tsx'
 
 function Graph({label,history,value,max,color}:{
   label:string;history:Sample[];value:'delivered'|'morale'|'budget';max:number;color:string
@@ -24,7 +26,7 @@ function Graph({label,history,value,max,color}:{
       <path d="M12 14H296M12 48H296M12 82H296" stroke="var(--line)" strokeDasharray="4 4"/>
       <path d={path+' L296 82H12Z'} fill={color} opacity=".12"/>
       <path d={path} stroke={color} strokeWidth="2.2" fill="none" vectorEffect="non-scaling-stroke"/>
-    </svg><div><time>{gameTime(0)}</time><time>21:00</time><time>00:00</time></div></figure>
+    </svg><div><time>{gameTime(0)}</time><time>{gameTime(RULES.duration/2)}</time><time>{gameTime(RULES.duration)}</time></div></figure>
 }
 
 export function ReportScreen({home,again,rankings,motionEnabled,showEnding,dismissEnding}:{
@@ -85,13 +87,13 @@ export function ReportScreen({home,again,rankings,motionEnabled,showEnding,dismi
     window.setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
 
-  const stats = [
+  const stats:readonly [string,ReactNode][] = [
     ['Заказы',number(result.orders)],['Доставлено',number(result.delivered)],['Правильно',number(result.correct)],
     ['Не доставлено',number(result.orders-result.delivered)],['Ошибки',pct(result.errorRate,1)],['Устранено',number(game.resolved)],
-    ['Пропущено',number(game.missed)],['Бюджет',number(game.budget)+' кр.'],['Магия',number(game.magic)],
+    ['Пропущено',number(game.missed)],['Бюджет',<Gold amount={game.budget}/>],['Магия',number(game.magic)],
     ['Мораль',pct(game.morale/100)],['Инфраструктура',pct(game.integrity/100)],
   ]
-  return <main className="page report"><PageHead title={world.report} detail="Смена завершена · 1 января 2027, 00:00" back={home}/>
+  return <main className="page report"><PageHead title={world.report} detail={'Смена завершена · '+world.date+', '+gameTime(RULES.duration)} back={home}/>
     <motion.section initial={motionEnabled?{opacity:0,y:10}:false} animate={{opacity:1,y:0}} className={'panel report-hero '+(won?'win':'loss')} data-ending={ending.id} data-look={ending.look}>
       {ending.id==='wonder'&&<div className="fireworks" aria-hidden="true">{[0,1,2].map(i=><i key={i}/>)}</div>}
       <div className="report-insignia"><Trophy size={38}/></div>
@@ -100,7 +102,7 @@ export function ReportScreen({home,again,rankings,motionEnabled,showEnding,dismi
     </motion.section>
     <button type="button" className="panel ending-transmission" onClick={()=>setReading(true)}>
       <span className="radio-avatar-mini"><RadioPortrait speaker={ending.speaker}/></span>
-      <span><strong>Обращение Санта-Клауса</strong><small>{speaker.role} · 00:00</small></span><ArrowRight size={17}/>
+      <span><strong>Обращение Санта-Клауса</strong><small>{speaker.role} · {gameTime(RULES.duration)}</small></span><ArrowRight size={17}/>
     </button>
     <div className="button-row report-actions">
       {ranked && <button type="button" className="primary" disabled={sent||submitting} onClick={()=>setConfirm(true)}><Send size={16}/>{sent?'Опубликовано':submitting?'Отправляем…':'Опубликовать результат'}</button>}

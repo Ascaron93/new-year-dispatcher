@@ -1,5 +1,5 @@
 import { ArrowLeft, AudioLines, Radio, Snowflake, Volume2, VolumeX, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../services/profile.ts'
 
@@ -24,12 +24,13 @@ export function PageHead({title,detail,back}: {title: string; detail?: string; b
     <h1>{title}</h1>{detail && <p>{detail}</p>}</header>
 }
 
-export function Modal({title,close,children}: {title: string; close: () => void; children: ReactNode}) {
+export function Modal({title,close,children,guidance}: {title: string; close: () => void; children: ReactNode; guidance?:ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId=useId()
   useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close() },[])
-  return <dialog className="modal" ref={ref} aria-labelledby="dialog-title" onCancel={event => {event.preventDefault();close()}}>
-    <header><h2 id="dialog-title">{title}</h2><button type="button" className="icon-button" onClick={close} aria-label="Закрыть"><X size={18}/></button></header>
-    {children}
+  const header=<header><h2 id={titleId}>{title}</h2>{!guidance&&<button type="button" className="icon-button" onClick={close} aria-label="Закрыть"><X size={18}/></button>}</header>
+  return <dialog className={guidance?'modal guided-tool':'modal'} ref={ref} aria-labelledby={titleId} onCancel={event => {event.preventDefault();if (!guidance) close()}}>
+    {guidance?<><div className="guide-tool-scroll">{header}{children}</div>{guidance}</>:<>{header}{children}</>}
   </dialog>
 }
 

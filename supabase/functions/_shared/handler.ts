@@ -1,5 +1,6 @@
 import { playerName, RULES } from './config.ts'
 import { replay } from './replay.ts'
+import { shiftSeed } from './shift.ts'
 
 type Dependencies = {
   rpc: <T>(name: string,args: Record<string,unknown>) => Promise<T>;
@@ -58,7 +59,7 @@ export function createHandler({rpc,publicKeys,rateSalt}:Dependencies) {
         const name = typeof body.name==='string'&&body.name.length<=96 ? playerName(body.name):null
         if (!name) return fail('Имя должно содержать от 2 до 24 допустимых символов.',400)
         const oneTimeToken = hex(crypto.getRandomValues(new Uint8Array(32)))
-        const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+        const seed = shiftSeed()
         const started = await rpc<object>('operation_start',{p_name:name,p_seed:seed,
           p_token_hash:await digest(oneTimeToken),p_version:RULES.version})
         return reply({...started,token:oneTimeToken})

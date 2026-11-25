@@ -13,7 +13,7 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const rankingEnabled = Boolean(url && key)
 
 async function request<T>(body: object, signal?: AbortSignal): Promise<T> {
-  if (!rankingEnabled) throw new Error('Общий рейтинг недоступен. Подключите Supabase для рейтингового режима.')
+  if (!rankingEnabled) throw new Error('Общий рейтинг недоступен. База данных пока не подключена.')
   let response: Response
   try {
     response = await fetch(url + '/functions/v1/operation', {
@@ -28,7 +28,7 @@ async function request<T>(body: object, signal?: AbortSignal): Promise<T> {
   return result
 }
 
-export const openSession = (name: string) => request<RankedSession>({kind:'start',name})
+export const openSession = (name: string) => request<RankedSession>({kind:'start',name},AbortSignal.timeout(4000))
 export const sendResult = (session: RankedSession, actions: LoggedAction[]) =>
   request<{id: string}>({kind:'submit',session:session.id,token:session.token,version:session.version,actions})
 export const readRanking = (search: string, best: boolean, order: string, signal: AbortSignal) =>

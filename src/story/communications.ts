@@ -5,6 +5,7 @@ import { chapterLines, engineSpeakers, incidentVoices, radioLimits, radioText, r
 import type { RadioContext } from './communications.config.ts'
 import { situation } from './situation.ts'
 import type { Speaker } from './world.config.ts'
+import { guideCues } from './guide.config.ts'
 
 export type Dispatch = {id:string;second:number;speaker:Speaker;text:string;tone:Message['tone'];priority:number;title?:string}
 type RadioState = {
@@ -16,6 +17,10 @@ type Candidate = {id:string;speaker:Speaker;text:string;tone:Message['tone'];pri
 const latestId = (game:Game)=>game.log[0]?.id??0
 const completedRegions = (game:Game)=>new Set<string>(game.regions.filter(r=>r.delivered>=r.orders).map(r=>r.id))
 const variant = (seed:number,stamp:number)=>((seed^Math.imul(stamp+37,0x9e3779b1))>>>16)%2
+const interruption = (text:string,pick:number) => (pick
+  ? 'Перехватил доклад ваших помощников. Послушай, диспетчер.'
+  : 'Диспетчер, поймал любопытный сигнал. Вот что передают.')+' '+text
+const problemSignals = new Set(['engineering','magic','morale','stock','quality','finance'])
 
 export function incidentVoice(seed:number,item:Incident) {
   const voice=incidentVoices[item.template]
@@ -23,12 +28,17 @@ export function incidentVoice(seed:number,item:Incident) {
   return {speaker:voice.speaker,text:voice.lines[variant(seed,item.id)]}
 }
 
-export function incidentDispatch(game:Game,item:Incident):Dispatch {
+export function incidentDispatch(game:Game,item:Incident,guided=false):Dispatch {
   const template=catalog[item.template]
   const voice=incidentVoice(game.seed,item)
+  const opening=guided&&item.template==='navigation'&&item.region==='oc'&&item.raised<=2*RULES.turnMinutes
+  const weather=voice?.speaker==='weather'
+  const hostile=!opening&&!weather&&template.severity>0
+  const text=voice?.text??storyCopy(template.description)
   return {
-    id:'incident-'+item.id,second:item.raised,speaker:voice?.speaker??'command',
-    text:voice?.text??storyCopy(template.description),title:storyCopy(template.title),
+    id:'incident-'+item.id,second:item.raised,speaker:opening?'rudolph':hostile?'grinch':voice?.speaker??'command',
+    text:opening?(guideCues.find(cue=>cue.id==='rudolphOceania')!.pages.join(' ')):
+      hostile&&voice?.speaker!=='grinch'?interruption(text,variant(game.seed,item.id)):text,title:storyCopy(template.title),
     tone:template.severity===3?'critical':template.severity?'warn':'good',
     priority:70+template.severity*10,
   }
@@ -59,13 +69,15 @@ export function observeRadio(previous:RadioState,game:Game,view:ReturnType<typeo
     text:chapter[tense?'tense':'calm'][pick](context),
   }]
   for (const signal of signals) if (signal.when(context)) {
-    candidates.push({id:signal.id,speaker:signal.speaker,priority:signal.priority,cooldown:signal.cooldown,
-      text:signal.lines[pick](context),tone:signal.priority>=60&&signal.id!=='regional'?'warn':signal.id==='regional'?'good':'info'})
+    const problem=problemSignals.has(signal.id)
+    const text=signal.lines[pick](context)
+    candidates.push({id:signal.id,speaker:problem?'grinch':signal.speaker,priority:signal.priority,cooldown:signal.cooldown,
+      text:problem?interruption(text,pick):text,tone:problem?'warn':signal.id==='regional'?'good':'info'})
   }
   for (const item of game.incidents) {
     if (item.id<=previous.engineId || (item.template!=='grinch' && catalog[item.template]?.severity!==3)) continue
-    const voice=incidentVoice(game.seed,item)
-    if (voice) candidates.push({...voice,id:'incident-'+item.id,priority:radioLimits.urgent,cooldown:Infinity,tone:'critical'})
+    const dispatch=incidentDispatch(game,item)
+    candidates.push({...dispatch,priority:radioLimits.urgent,cooldown:Infinity,tone:'critical'})
   }
   const dispatch=candidates.filter(item=>game.second-(previous.history[item.id]??-Infinity)>=item.cooldown)
     .sort((a,b)=>b.priority-a.priority)[0]
@@ -84,7 +96,7 @@ export const storyCopy = (text:string) => text.replace('Операция вып�
 export function engineDispatch(row:Message):Dispatch {
   const speaker=engineSpeakers[row.sender]??'command'
   const text=speaker==='santa'
-    ? row.second===0?radioText.welcome:row.second===RULES.duration?radioText.midnight:storyCopy(row.text)
+    ? row.second===0?radioText.welcome:row.second===RULES.duration?radioText.shiftEnd:storyCopy(row.text)
     : storyCopy(row.text)
   return {id:'engine-'+row.id,second:row.second,speaker,text,tone:row.tone,priority:row.tone==='critical'?95:40}
 }
