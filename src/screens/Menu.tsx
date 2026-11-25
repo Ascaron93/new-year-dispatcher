@@ -1,0 +1,53 @@
+import { ArrowDownRight, ArrowRight, AudioLines, BookOpen, ChartNoAxesCombined, ChevronRight, Clock3, Globe2, Radio, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
+import { useState } from 'react'
+import { useProfile, playerName } from '../services/profile.ts'
+import { rankingEnabled } from '../services/ranking.ts'
+
+export type Screen = 'menu' | 'game' | 'tutorial' | 'settings' | 'report' | 'ranking' | 'stats' | 'about'
+
+export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => void;start:(ranked:boolean) => void;busy:boolean;error:string}) {
+  const name = useProfile(state => state.name)
+  const rename = useProfile(state => state.rename)
+  const [mode,setMode] = useState<'practice'|'ranked'>('practice')
+  const [touched,setTouched] = useState(false)
+  const invalid = mode === 'ranked' && !playerName(name)
+  const tiles = [
+    {screen:'tutorial',icon:BookOpen,title:'Обучение',detail:'Практический инструктаж'},
+    {screen:'ranking',icon:Trophy,title:'Рейтинг игроков',detail:'Лучшие результаты операции'},
+    {screen:'stats',icon:ChartNoAxesCombined,title:'Личная статистика',detail:'Рекорды и история игр'},
+    {screen:'settings',icon:Settings2,title:'Настройки',detail:'Звук и анимации'},
+  ] as const
+  return <main className="menu">
+    <section className="hero">
+      <div className="hero-photo" aria-hidden="true"/>
+      <div className="snow" aria-hidden="true"><i/><i/><i/></div>
+      <div className="hero-coordinate" aria-hidden="true"><div/><span>90° 00′ N</span><small>СЕВЕРНАЯ БАЗА</small></div>
+      <div className="hero-content">
+        <div className="hero-kicker"><i/> 31 ДЕКАБРЯ 2026 <span>·</span> ОПЕРАЦИЯ 2027</div>
+        <h1>Новогодний<br/>диспетчер<span>.</span></h1>
+        <p>Распределяйте экипажи, держите мастерскую в строю и доставьте подарки по всему миру до полуночи.</p>
+        <div className="mission-facts"><span><Clock3 size={15}/> 6 минут</span><span><Globe2 size={15}/> 6 регионов</span><span><Zap size={15}/> В реальном времени</span></div>
+      </div>
+      <form className="briefing" onSubmit={event => {event.preventDefault();setTouched(true);if(!invalid)start(mode==='ranked')}}>
+        <div className="brief-title"><span><Radio size={18}/></span><div><h2>Выход на смену</h2><p>31 декабря · 18:00</p></div></div>
+        <label htmlFor="call-sign">Игровое имя</label>
+        <div className="input-wrap"><UserRound size={16}/><input id="call-sign" name="callsign" placeholder="Ваш позывной" value={name} maxLength={48}
+          autoComplete="off" onChange={event => rename(event.target.value)} aria-invalid={touched && invalid}/></div>
+        <div className="mode-selector" role="group" aria-label="Режим операции">
+          <button type="button" aria-pressed={mode==='practice'} onClick={() => setMode('practice')}>Тренировка</button>
+          <button type="button" aria-pressed={mode==='ranked'} onClick={() => setMode('ranked')}>В рейтинг</button>
+        </div>
+        <p className="brief-hint">{mode === 'practice' ? 'Можно играть без имени, с паузой и ускорением.' : rankingEnabled
+          ? 'Имя от 2 до 24 символов. Таймер без пауз.' : 'Для рейтинговой игры требуется подключение Supabase.'}</p>
+        {touched && invalid && <p className="form-note error" role="alert">Введите имя из 2–24 букв, цифр или символов . _ -</p>}
+        {error && <p className="form-note error" role="alert">{error}</p>}
+        <button type="submit" className="primary start-button" disabled={busy}>{busy ? 'Устанавливаем связь…' : 'Начать операцию'} <ArrowRight size={19}/></button>
+      </form>
+    </section>
+    <div className="menu-tools">{tiles.map(tile => <button key={tile.screen} type="button" className="menu-tile" onClick={() => navigate(tile.screen)}>
+      <span className="tile-icon"><tile.icon size={21}/></span><span><strong>{tile.title}</strong><small>{tile.detail}</small></span><ChevronRight size={17} className="tile-arrow"/>
+    </button>)}</div>
+    <footer className="menu-footer"><span><AudioLines size={14}/> Оперативная частота 2027</span>
+      <button type="button" className="text-button" onClick={() => navigate('about')}>Об игре <ArrowDownRight size={15}/></button></footer>
+  </main>
+}
