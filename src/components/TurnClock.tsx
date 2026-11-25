@@ -53,10 +53,14 @@ export function TurnClock({running,onClick}:{running:boolean;onClick:()=>void}) 
         {hours.map((hour,index)=><text key={hour} x="40" y="13" transform={`rotate(${index*30} 40 40)`}>{hour}</text>)}
       </g>
       <g className="turn-clock-hands">
-        <path d="M40 43V25c-5-1-5-7 0-9 5 2 5 8 0 9m0-9v-3m0 20 3-3m-3 5-3-3"
-          transform="rotate(-43 40 40)" stroke="#fff0d2" strokeWidth="1.8"/>
-        <path d="M40 43V29c-4-3-4-7 0-10 4 3 4 7 0 10m0-10v-1.3m0 16 3-2.9"
-          transform="rotate(53 40 40)" stroke="#fce3b3" strokeWidth="2.1"/>
+        <g className="turn-clock-hand" data-hand="minute">
+          <path d="M40 43V25c-5-1-5-7 0-9 5 2 5 8 0 9m0-9v-3m0 20 3-3m-3 5-3-3"
+            transform="rotate(-43 40 40)" stroke="#fff0d2" strokeWidth="1.8"/>
+        </g>
+        <g className="turn-clock-hand" data-hand="hour">
+          <path d="M40 43V29c-4-3-4-7 0-10 4 3 4 7 0 10m0-10v-1.3m0 16 3-2.9"
+            transform="rotate(53 40 40)" stroke="#fce3b3" strokeWidth="2.1"/>
+        </g>
         <circle cx="40" cy="40" r="3.5" fill="#d4a770" stroke="#342336" strokeWidth=".8"/>
         <circle cx="40" cy="40" r="1.55" fill="#efe3ff"/>
       </g>

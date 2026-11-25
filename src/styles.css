@@ -157,8 +157,10 @@ input::placeholder {color:#8298ae}
 }
 .end-turn.primary:disabled[data-running] {opacity:1;cursor:wait}
 .end-turn>svg {width:100%;height:100%}
-.turn-clock-hands {transform-origin:40px 40px}
-.end-turn[data-running] .turn-clock-hands {animation:turn-clock-revolution 2s cubic-bezier(.38,0,.44,1) both}
+.turn-clock-hand {transform-origin:40px 40px}
+.turn-clock-hand[data-hand=hour] {--clock-sweep:360deg}
+.turn-clock-hand[data-hand=minute] {--clock-sweep:1800deg}
+.end-turn[data-running] .turn-clock-hand {animation:turn-clock-revolution 2s linear both}
 .end-turn[data-running]::after {
   content:'';
   position:absolute;
@@ -180,7 +182,13 @@ input::placeholder {color:#8298ae}
   box-shadow:0 0 4px 1px #ca86ffb3;
   animation:turn-clock-spark 1.45s ease-out var(--dust-delay) both;
 }
-@keyframes turn-clock-revolution {to {transform:rotate(1turn)}}
+/* The half-second ramps each cover one sixth of the total sweep. */
+@keyframes turn-clock-revolution {
+  0% {transform:rotate(0deg);animation-timing-function:cubic-bezier(.333333,0,.666667,.333333)}
+  25% {transform:rotate(calc(var(--clock-sweep) / 6));animation-timing-function:linear}
+  75% {transform:rotate(calc(var(--clock-sweep) * 5 / 6));animation-timing-function:cubic-bezier(.333333,.666667,.666667,1)}
+  100% {transform:rotate(var(--clock-sweep))}
+}
 @keyframes turn-clock-flare {
   0% {opacity:0;transform:scale(.76)}
   28% {opacity:.7}
