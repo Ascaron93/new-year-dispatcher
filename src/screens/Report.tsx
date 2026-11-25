@@ -7,7 +7,7 @@ import type { Sample } from '../../supabase/functions/_shared/types.ts'
 import { Modal, PageHead } from '../components/ui.tsx'
 import { number, pct } from '../format.ts'
 import { useProfile } from '../services/profile.ts'
-import { savePublication, sendResult } from '../services/ranking.ts'
+import { removePublication, sendResult } from '../services/ranking.ts'
 import { useSession } from '../services/session.ts'
 
 function Graph({label,history,value,max,color}:{
@@ -28,7 +28,7 @@ export function ReportScreen({home,again,rankings}:{home:()=>void;again:()=>void
   const result = score(game)
   const profile = useProfile()
   const [status,setStatus] = useState('')
-  const [sent,setSent] = useState(false)
+  const sent = profile.published.some(item=>item.session===ranked?.id)
   const [submitting,setSubmitting] = useState(false)
   const [confirm,setConfirm] = useState(false)
   const won = result.rate>=RULES.deliveryGoal && result.errorRate<=RULES.errorGoal
@@ -39,7 +39,7 @@ export function ReportScreen({home,again,rankings}:{home:()=>void;again:()=>void
     setSubmitting(true);setConfirm(false)
     try {
       const response = await sendResult(ranked,game.actions)
-      profile.publish(response.id);savePublication(null);setSent(true);setStatus('Результат опубликован.')
+      profile.publish(ranked.id,response.id);removePublication(ranked.id);setStatus('Результат опубликован.')
     } catch (error) {
       setStatus(error instanceof Error?error.message:'Не удалось опубликовать результат.')
     } finally {setSubmitting(false)}

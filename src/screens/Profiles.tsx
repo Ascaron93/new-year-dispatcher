@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Modal, PageHead, SettingsFields } from '../components/ui.tsx'
 import { dateText, number, pct } from '../format.ts'
 import { useProfile } from '../services/profile.ts'
-import { loadPublication, rankingEnabled, readRanking, savePublication, sendResult } from '../services/ranking.ts'
+import { loadPublications, rankingEnabled, readRanking, removePublication, sendResult } from '../services/ranking.ts'
 import type { Ranking } from '../services/ranking.ts'
 
 export function RankingScreen({back}:{back:()=>void}) {
@@ -14,9 +14,10 @@ export function RankingScreen({back}:{back:()=>void}) {
   const [refresh,setRefresh] = useState(0)
   const [ranking,setRanking] = useState<Ranking | null>(null)
   const [error,setError] = useState('')
-  const [publishing,setPublishing] = useState(false)
+  const [publishing,setPublishing] = useState<string|null>(null)
   const [status,setStatus] = useState('')
-  const pending = loadPublication()
+  const pending = loadPublications()
+  const own = new Set(profile.published.map(item=>item.result))
   useEffect(()=>{
     if (!rankingEnabled) return
     const controller = new AbortController()
@@ -28,15 +29,14 @@ export function RankingScreen({back}:{back:()=>void}) {
     },180)
     return ()=>{clearTimeout(timer);controller.abort()}
   },[search,best,order,refresh])
-  async function publish() {
-    if (!pending) return
-    setPublishing(true)
+  async function publish(entry:typeof pending[number]) {
+    setPublishing(entry.session.id)
     try {
-      const result = await sendResult(pending.session,pending.actions)
-      useProfile.getState().publish(result.id);savePublication(null)
+      const result = await sendResult(entry.session,entry.actions)
+      useProfile.getState().publish(entry.session.id,result.id);removePublication(entry.session.id)
       setStatus('Результат опубликован.');setRefresh(value=>value+1)
     } catch (reason) {setStatus(reason instanceof Error?reason.message:'Не удалось отправить результат.')}
-    finally {setPublishing(false)}
+    finally {setPublishing(null)}
   }
   return <main className="page"><PageHead title="Рейтинг игроков" detail="Лучшие результаты операции 2027." back={back}/>
     <div className="summary-grid">
@@ -51,14 +51,14 @@ export function RankingScreen({back}:{back:()=>void}) {
         </select>
         <label className="check-label"><input type="checkbox" checked={best} onChange={event=>setBest(event.target.checked)}/> Лучший результат по имени</label>
       </div>
-      {pending && <div className="publication-row"><p>Есть завершённая операция, готовая к публикации.</p><button className="secondary" type="button" disabled={publishing} onClick={publish}>{publishing?'Отправляем…':'Опубликовать результат'}</button></div>}
+      {pending.map(entry=><div className="publication-row" key={entry.session.id}><p>Операция от {dateText(new Date(entry.session.startedAt).toISOString())}</p><button className="secondary" type="button" disabled={!!publishing} onClick={()=>void publish(entry)}>{publishing===entry.session.id?'Отправляем…':'Опубликовать результат'}</button></div>)}
       {status && <p className="form-note info" role="status">{status}</p>}
       {!rankingEnabled && <div className="empty-page"><Medal size={27}/><strong>Общий рейтинг недоступен</strong><p>Подключите Supabase, чтобы открыть общий рейтинг и рейтинговые операции.</p></div>}
       {error && <div className="empty-page" role="alert"><p>{error}</p><button className="secondary" type="button" onClick={()=>setRefresh(value=>value+1)}>Повторить</button></div>}
       {rankingEnabled && !error && !ranking && <div className="empty-page" role="status">Загружаем таблицу…</div>}
       {ranking && !ranking.entries.length && <div className="empty-page"><Medal size={27}/><strong>Результатов пока нет</strong><p>{search?'Попробуйте другое имя.':'Первый опубликованный результат появится здесь.'}</p></div>}
       {!!ranking?.entries.length && <div className="table-wrap"><table><thead><tr><th>Место</th><th>Игрок</th><th>Баллы</th><th>Доставка</th><th>Ошибки</th><th>Звание</th><th>Дата</th></tr></thead>
-        <tbody>{ranking.entries.map(row=><tr key={row.id} className={profile.published.includes(row.id)?'own-result':''}><td>{row.place}</td><td>{row.player_name}{profile.published.includes(row.id)&& <span className="own-label"> Вы</span>}</td>
+        <tbody>{ranking.entries.map(row=><tr key={row.id} className={own.has(row.id)?'own-result':''}><td>{row.place}</td><td>{row.player_name}{own.has(row.id)&& <span className="own-label"> Вы</span>}</td>
           <td><strong>{number(row.score)}</strong></td><td>{pct(row.delivery_rate,1)}</td><td>{pct(row.error_rate,1)}</td><td>{row.manager_title}</td><td>{dateText(row.created_at)}</td></tr>)}</tbody></table></div>}
       {best&&<p className="ranking-note">Одинаковое имя может принадлежать разным игрокам.</p>}
     </section>

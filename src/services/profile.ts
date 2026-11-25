@@ -5,11 +5,11 @@ export type Settings = { master: number; music: number; effects: number; muted: 
 export type RecordEntry = { id: string; date: string; points: number; rate: number; errors: number; title: string; mode: 'practice' | 'ranked' }
 type Profile = {
   name: string; settings: Settings; games: number; points: number; best: number; titles: string[];
-  history: RecordEntry[]; tutorial: boolean; published: string[];
+  history: RecordEntry[]; tutorial: boolean; published: {session:string;result:string}[];
 }
 type ProfileStore = Profile & {
   rename: (value: string) => void; configure: (value: Partial<Settings>) => void;
-  saveGame: (entry: RecordEntry) => void; learn: () => void; clear: () => void; publish: (id: string) => void
+  saveGame: (entry: RecordEntry) => void; learn: () => void; clear: () => void; publish: (session: string,result: string) => void
 }
 const key = 'op2027.profile.v1'
 const defaults: Profile = {
@@ -36,7 +36,8 @@ function load(): Profile {
       best: natural(state.best) ? state.best : 0,
       history: Array.isArray(state.history) ? state.history.filter(isRecord).slice(0,20) : [],
       titles: Array.isArray(state.titles) ? state.titles.filter(title => typeof title === 'string').slice(0,32) : [],
-      published: Array.isArray(state.published) ? state.published.filter(id => typeof id === 'string').slice(0,100) : [],
+      published: Array.isArray(state.published) ? state.published.flatMap(item => typeof item === 'string'
+        ? [{session:'',result:item}] : typeof item?.session === 'string' && typeof item.result === 'string' ? [item] : []).slice(0,100) : [],
       tutorial: state.tutorial === true,
     }
   } catch {
@@ -54,7 +55,7 @@ export const useProfile = create<ProfileStore>((set) => ({
   })),
   learn: () => set({tutorial:true}),
   clear: () => set({games:0,points:0,best:0,titles:[],history:[],published:[]}),
-  publish: id => set(state => ({published:[id,...state.published.filter(saved => saved !== id)].slice(0,100)})),
+  publish: (session,result) => set(state => ({published:[{session,result},...state.published.filter(saved => saved.result !== result)].slice(0,100)})),
 }))
 
 useProfile.subscribe(({name,settings,games,points,best,titles,history,tutorial,published}) => {

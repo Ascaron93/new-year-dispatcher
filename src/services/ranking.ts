@@ -17,7 +17,7 @@ async function request<T>(body: object, signal?: AbortSignal): Promise<T> {
   try {
     response = await fetch(url + '/functions/v1/operation', {
       method:'POST', headers:{'Content-Type':'application/json',apikey:key}, body:JSON.stringify(body),
-      signal:signal ?? AbortSignal.timeout(12000),
+      signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
     })
   } catch {
     throw new Error('Нет связи с рейтингом. Проверьте подключение и повторите попытку.')
@@ -35,17 +35,23 @@ export const readRanking = (search: string, best: boolean, order: string, signal
 
 type Publication = { session: RankedSession; actions: LoggedAction[] }
 const pendingKey = 'op2027.publication.v1'
-let pending: Publication | null = null
-export function savePublication(value: Publication | null) {
-  pending = value
+let fallback: Publication[] = []
+function setPublications(values: Publication[]) {
+  fallback = values
   try {
-    if (value) localStorage.setItem(pendingKey,JSON.stringify(value))
+    if (values.length) localStorage.setItem(pendingKey,JSON.stringify(values))
     else localStorage.removeItem(pendingKey)
   } catch { /* The current session retains its result in memory. */ }
 }
-export function loadPublication(): Publication | null {
+export function loadPublications(): Publication[] {
+  let values = fallback
   try {
-    const value = pending ?? JSON.parse(localStorage.getItem(pendingKey) ?? 'null') as Publication | null
-    return value?.session?.expiresAt && value.session.expiresAt > Date.now() && Array.isArray(value.actions) ? value : null
-  } catch { return null }
+    const stored = JSON.parse(localStorage.getItem(pendingKey) ?? '[]')
+    values = Array.isArray(stored) ? stored : [stored]
+  } catch { /* Use the in-memory publication queue if browser storage is unavailable. */ }
+  return values.filter(value => typeof value?.session?.id === 'string' && Number.isFinite(value.session.startedAt) &&
+    Math.abs(value.session.startedAt) <= 8.64e15 && value.session.expiresAt > Date.now() && Array.isArray(value.actions))
 }
+export const savePublication = (value: Publication) =>
+  setPublications([value,...loadPublications().filter(item=>item.session.id!==value.session.id)].slice(0,20))
+export const removePublication = (id: string) => setPublications(loadPublications().filter(value=>value.session.id!==id))
