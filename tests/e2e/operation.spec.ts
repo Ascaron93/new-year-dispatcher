@@ -154,7 +154,7 @@ test('сбой сети, повреждённое хранилище, звук �
   await expect(page.getByRole('button',{name:'Начать операцию'})).toBeEnabled()
 })
 
-test('записи меню, карты и победы включаются на нужных экранах',async({page})=>{
+test('музыка следует за экраном и продолжается в настройках',async({page})=>{
   await page.addInitScript(()=>{
     const audio=window as Window&{testNotes?:number;testRecordings?:{element:HTMLMediaElement;gain:AudioParam}[]}
     audio.testNotes=0
@@ -187,23 +187,33 @@ test('записи меню, карты и победы включаются н�
   const menu=()=>recording('global-map-christmas')
   const map=()=>recording('strategic-silence')
   const victory=()=>recording('sleigh-bells-and-fireflies')
+  const defeat=()=>recording('the-final-bell')
   await page.goto('/')
   expect(await notes()).toBe(0)
   expect(await menu()).toBeUndefined()
   await page.getByLabel('Игровое имя').click()
   await expect.poll(menu).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await menu())?.time??0).toBeGreaterThan(0)
-  await page.getByRole('button',{name:/Настройки/}).click()
-  await expect.poll(async()=>(await menu())?.paused).toBe(true)
-  await expect.poll(notes).toBeGreaterThan(3)
-  await page.getByRole('button',{name:'Назад'}).click()
-  await expect.poll(async()=>(await menu())?.paused).toBe(false)
+  for(const title of ['Настройки','Рейтинг игроков','Личная статистика','Об игре']) {
+    const start=(await menu())!.time
+    await page.getByRole('button',{name:new RegExp('^'+title)}).click()
+    await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible()
+    await expect.poll(async()=>(await menu())?.time??0).toBeGreaterThan(start+1)
+    await expect.poll(async()=>(await menu())?.paused).toBe(false)
+    await page.getByRole('button',{name:'Назад'}).click()
+  }
   await page.getByRole('checkbox',{name:'Подсказки в начале игры'}).uncheck()
   await page.getByRole('button',{name:'Начать операцию'}).click()
   await expect.poll(async()=>(await menu())?.paused).toBe(true)
   await expect.poll(map).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await map())?.level??0).toBeCloseTo(.30,2)
   const mapTime=(await map())!.time
+  await page.getByRole('button',{name:'Настройки операции'}).click()
+  const settings=page.getByRole('dialog',{name:'Настройки'})
+  await expect(settings).toBeVisible()
+  await expect.poll(async()=>(await map())?.time??0).toBeGreaterThan(mapTime+1)
+  await expect.poll(async()=>(await menu())?.paused).toBe(true)
+  await settings.getByRole('button',{name:'Закрыть'}).click()
   await finish(page,20)
   await expect(page.locator('.mission-time strong')).toHaveText('23:00')
   await expect.poll(async()=>(await map())?.time??0).toBeGreaterThan(mapTime)
@@ -212,6 +222,15 @@ test('записи меню, карты и победы включаются н�
   await expect.poll(async()=>(await map())?.paused).toBe(true)
   await expect(page.getByText('ИТОГ ОПЕРАЦИИ',{exact:true})).toBeVisible()
   expect(await victory()).toBeUndefined()
+  await expect.poll(defeat).toEqual(expect.objectContaining({paused:false,loop:true}))
+  await expect.poll(async()=>(await defeat())?.time??0).toBeGreaterThan(0)
+  await page.getByRole('button',{name:'Общий рейтинг'}).click()
+  await expect.poll(async()=>(await defeat())?.paused).toBe(true)
+  await expect.poll(async()=>(await menu())?.paused).toBe(false)
+  await page.getByRole('button',{name:'Назад'}).click()
+  await expect(page.getByText('ИТОГ ОПЕРАЦИИ',{exact:true})).toBeVisible()
+  await expect.poll(async()=>(await defeat())?.paused).toBe(false)
+  await expect.poll(async()=>(await menu())?.paused).toBe(true)
 
   await page.getByRole('button',{name:'Начать новую игру'}).click()
   await page.getByRole('button',{name:'Начать операцию'}).click()

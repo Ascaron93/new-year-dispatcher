@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RULES } from '../supabase/functions/_shared/config.ts'
 import { catalog } from '../supabase/functions/_shared/events.ts'
 import { score } from '../supabase/functions/_shared/scoring.ts'
+import type { Game } from '../supabase/functions/_shared/types.ts'
 import { Brand, SoundButton } from './components/ui.tsx'
 import { GameScreen } from './screens/Game.tsx'
 import { Menu } from './screens/Menu.tsx'
@@ -14,6 +15,11 @@ import { playerName, useProfile } from './services/profile.ts'
 import { openSession } from './services/ranking.ts'
 import { interrupted, useSession } from './services/session.ts'
 import { enableAudio, musicFor, prepareMapMusic, sound } from './sound.ts'
+
+function reportMusic(game:Game) {
+  const result=score(game)
+  return result.rate>=RULES.deliveryGoal && result.errorRate<=RULES.errorGoal ? 'win' : 'loss'
+}
 
 export function App() {
   const [screen,setScreen] = useState<Screen>('menu')
@@ -51,10 +57,9 @@ export function App() {
       }
       heard.current = {session:current.id,message:last,second:game.second}
       if (game.second>=RULES.duration) {
-        const final = score(game)
-        const good = final.rate>=RULES.deliveryGoal&&final.errorRate<=RULES.errorGoal
-        sound('midnight');window.setTimeout(()=>{if(useSession.getState().current?.id===current.id)sound(good?'victory':'failure')},510)
-        musicFor(good?'win':'loss');setScreen('report')
+        const cue = reportMusic(game)
+        sound('midnight');window.setTimeout(()=>{if(useSession.getState().current?.id===current.id)sound(cue==='win'?'victory':'failure')},510)
+        musicFor(cue);setScreen('report')
       } else musicFor(game.second>=300?'final':game.second>=210?'peak':'start')
     })
     return unsubscribe
@@ -64,9 +69,14 @@ export function App() {
   }
   function navigate(target:Screen) {
     if (busy) return
-    if (screen==='menu' && target!=='menu') musicFor('submenus')
+    if (target==='ranking' || target==='stats' || target==='about') musicFor('menu')
     if (target==='ranking') setRankingBack(screen==='report'?'report':'menu')
     setScreen(target)
+  }
+  function returnFromRanking() {
+    const game = useSession.getState().current?.game
+    if (rankingBack!=='report' || !game) {home();return}
+    musicFor(reportMusic(game));setScreen('report')
   }
   async function start(ranked:boolean,guide:boolean) {
     if (busy) return
@@ -100,7 +110,7 @@ export function App() {
       useSession.getState().start('practice',{guide})
     }} motionEnabled={animated}/>:
     screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')} motionEnabled={animated}/>:
-    screen==='ranking'?<RankingScreen back={()=>rankingBack==='report'?setScreen('report'):home()}/>:
+    screen==='ranking'?<RankingScreen back={returnFromRanking}/>:
     screen==='stats'?<StatsScreen back={home}/>:screen==='settings'?<SettingsScreen back={home}/>:<AboutScreen back={home}/>
 
   return <MotionConfig reducedMotion={animated?'user':'always'}>

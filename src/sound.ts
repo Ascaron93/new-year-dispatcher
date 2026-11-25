@@ -2,22 +2,23 @@ import { useProfile } from './services/profile.ts'
 import menuMusicUrl from './assets/global-map-christmas.mp3?url'
 import mapMusicUrl from './assets/strategic-silence.mp3?url'
 import victoryMusicUrl from './assets/sleigh-bells-and-fireflies.mp3?url'
+import defeatMusicUrl from './assets/the-final-bell.mp3?url'
 
 type Instrument = 'piano' | 'bell' | 'strings' | 'bass' | 'drum'
 const pieces = {
-  submenus:{tempo:72, roots:[50,46,53,48], tune:[14,9,-1,7,12,-1,9,5], drum:false},
+  menu:{tempo:72, roots:[50,46,53,48], tune:[14,9,-1,7,12,-1,9,5], drum:false},
   start:{tempo:96,roots:[50,53,48,55],tune:[12,7,9,-1,14,12,7,-1],drum:false},
   peak:{tempo:116,roots:[50,46,43,45],tune:[0,-1,7,10,12,7,3,7],drum:true},
   final:{tempo:132,roots:[50,46,43,45],tune:[12,7,12,15,14,7,17,19],drum:true},
   win:{tempo:90,roots:[53,55,58,48],tune:[12,16,19,-1,21,19,16,12],drum:false},
   loss:{tempo:60,roots:[50,46,48,45],tune:[12,-1,10,-1,7,5,-1,3],drum:false},
 } as const
-type SynthCue = keyof typeof pieces
-type Cue = 'menu' | SynthCue
+type Cue = keyof typeof pieces
 const recordings = {
   menu: {url:menuMusicUrl,level:1},
   map: {url:mapMusicUrl,level:.30},
   victory: {url:victoryMusicUrl,level:1},
+  defeat: {url:defeatMusicUrl,level:1},
 } as const
 type RecordingCue = keyof typeof recordings
 type Recording = {audio:HTMLAudioElement;gain:GainNode;pauseTimer?:number}
@@ -31,7 +32,7 @@ let context: AudioContext | undefined
 let master: GainNode | undefined
 let music: GainNode | undefined
 let fx: GainNode | undefined
-let track: { gain: GainNode; cue: SynthCue; step: number; next: number } | undefined
+let track: { gain: GainNode; cue: Cue; step: number; next: number } | undefined
 const players: Partial<Record<RecordingCue,Recording>> = {}
 const failedRecordings = new Set<RecordingCue>()
 let desired: Cue = 'menu'
@@ -93,6 +94,7 @@ export function prepareMapMusic() {
 function recordingFor(cue:Cue): RecordingCue | undefined {
   if (cue==='menu') return 'menu'
   if (cue==='win') return 'victory'
+  if (cue==='loss') return 'defeat'
   if (cue==='start' || cue==='peak' || cue==='final') return 'map'
 }
 
@@ -115,7 +117,7 @@ function playRecording(cue:RecordingCue,level:number=recordings[cue].level) {
   const {audio,gain,pauseTimer} = player
   window.clearTimeout(pauseTimer)
   failedRecordings.delete(cue)
-  if (cue==='victory' && audio.currentTime>0) audio.currentTime = 0
+  if ((cue==='victory' || cue==='defeat') && audio.currentTime>0) audio.currentTime = 0
   gain.gain.setTargetAtTime(level,context.currentTime,.26)
   void audio.play().catch(error=>{
     if (recordingFor(desired)===cue && !(error instanceof DOMException && error.name==='AbortError')) recordingFailed(cue)
@@ -170,7 +172,7 @@ function schedule() {
   const now = context.currentTime
   const recording = recordingFor(desired)
   if (recording && !failedRecordings.has(recording)) {retireSynth(now);return}
-  const cue = desired==='menu' ? 'submenus' : desired
+  const cue = desired
   if (track?.cue !== cue) {
     retireSynth(now)
     const gain = context.createGain()
