@@ -20,7 +20,7 @@ import { TurnClock } from '../components/TurnClock.tsx'
 import { number, pct } from '../format.ts'
 import { useSession } from '../services/session.ts'
 import { useProfile } from '../services/profile.ts'
-import { sound } from '../sound.ts'
+import { playTurnClockSound, sound } from '../sound.ts'
 import { incidentDispatch, radioLog, radioPages, storyCopy } from '../story/communications.ts'
 import type { Dispatch } from '../story/communications.ts'
 import { situation } from '../story/situation.ts'
@@ -28,7 +28,7 @@ import { atmosphereRules, characters, departments, world } from '../story/world.
 import { guideCues, welcome } from '../story/guide.config.ts'
 
 type Tool = keyof typeof departments
-const turnAnimationMs=1000
+const turnAnimationMs=2000
 
 function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
   const ready = REGIONS.reduce((sum,region)=>sum + crewAt(game,region.id).length,0)
@@ -161,6 +161,7 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,d
   }
   function endTurn() {
     if(turnTimer.current!==undefined||(guiding&&guide!=='endFirst'&&guide!=='endSecond')) return
+    playTurnClockSound()
     function completeTurn() {
       turnTimer.current=undefined
       setAdvancing(false)

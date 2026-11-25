@@ -69,14 +69,47 @@ test('игра открывается сразу и показывает вст�
 })
 
 test('донесение появляется внизу, смена ждёт прочтения, реплику можно открыть из журнала',async({page},testInfo)=>{
+  await page.addInitScript(()=>{
+    type Clip={start:number;offset:number;length:number;ended:boolean;fadeFrom:number;fadeTo:number}
+    const playback=window as Window&{turnClip?:Clip}
+    let fadeFrom=0
+    let fadeTo=0
+    const setValue=AudioParam.prototype.setValueAtTime
+    AudioParam.prototype.setValueAtTime=function(value,time) {
+      if (value===1) fadeFrom=time
+      return setValue.call(this,value,time)
+    }
+    const linearRamp=AudioParam.prototype.linearRampToValueAtTime
+    AudioParam.prototype.linearRampToValueAtTime=function(value,time) {
+      if (value===0) fadeTo=time
+      return linearRamp.call(this,value,time)
+    }
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args:Parameters<typeof start>) {
+      const [startTime,offset,length]=args
+      if (startTime!==undefined&&offset!==undefined&&length!==undefined) {
+        const clip:Clip={start:startTime,offset,length,ended:false,fadeFrom,fadeTo}
+        playback.turnClip=clip
+        this.addEventListener('ended',()=>{clip.ended=true},{once:true})
+      }
+      return Reflect.apply(start,this,args)
+    }
+  })
+  const currentClip=()=>page.evaluate(()=>(window as Window&{
+    turnClip?:{start:number;offset:number;length:number;ended:boolean;fadeFrom:number;fadeTo:number}
+  }).turnClip)
   await page.goto('/')
   await beginShift(page)
   await expect(page.locator('.end-turn .turn-clock-dust')).toHaveCount(0)
   await endTurn(page).click()
   await expect(endTurn(page)).toBeDisabled()
-  await expect(endTurn(page).locator('.turn-clock-hands')).toHaveCSS('animation-duration','1s')
+  await expect(endTurn(page).locator('.turn-clock-hands')).toHaveCSS('animation-duration','2s')
   await expect(endTurn(page).locator('.turn-clock-dust i').first()).toHaveCSS('animation-name','turn-clock-spark')
   expect(await page.locator('.mission-time strong').innerText()).toBe('00:00')
+  await expect.poll(currentClip).toMatchObject({offset:2,length:6,ended:false})
+  const clip=(await currentClip())!
+  expect(clip.fadeFrom-clip.start).toBeCloseTo(4)
+  expect(clip.fadeTo-clip.start).toBeCloseTo(6)
   const radio=page.getByRole('dialog',{name:'Сообщение · Рудольф'})
   await expect(radio).toBeVisible()
   await expect(radio).toContainText('Командующий флотом')
@@ -90,6 +123,7 @@ test('донесение появляется внизу, смена ждёт п
   const first=await radio.locator('.radio-message').innerText()
   await radio.getByRole('button',{name:'Далее'}).click()
   await expect(radio.locator('.radio-message')).not.toHaveText(first)
+  expect((await currentClip())!.ended).toBe(false)
   await expect(radio.getByRole('button',{name:'Закрыть'}).locator('svg')).toHaveCount(0)
   await radio.getByRole('button',{name:'Закрыть'}).click()
   await expect(page.locator('.mission-time strong')).toHaveText('00:15')

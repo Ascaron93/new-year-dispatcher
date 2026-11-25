@@ -31,6 +31,7 @@ let interval: number | undefined
 let activeNotes = 0
 let previousEffect = 0
 let musicSilence = false
+let turnClockLoading: Promise<AudioBuffer|undefined> | undefined
 
 function volumes() {
   if (!context || !master || !music || !fx) return
@@ -80,7 +81,45 @@ export function musicFor(cue: Cue) {
     if (previousRecording) fadeRecordingOut(previousRecording)
     if (nextRecording) playRecording(nextRecording)
   }
+  if (nextRecording==='map' && context) void loadTurnClockSound(context)
   schedule()
+}
+
+function loadTurnClockSound(ctx:AudioContext) {
+  turnClockLoading ??= fetch(soundDesign.turnClock.url)
+    .then(response=>{
+      if (!response.ok) throw new Error('Не удалось загрузить звук часов.')
+      return response.arrayBuffer()
+    })
+    .then(data=>ctx.decodeAudioData(data))
+    .catch(()=>{
+      turnClockLoading=undefined
+      return undefined
+    })
+  return turnClockLoading
+}
+
+export function playTurnClockSound() {
+  const ctx=context
+  const output=fx
+  if (!ctx || !output || ctx.state!=='running' || useProfile.getState().settings.muted) return
+  void loadTurnClockSound(ctx).then(buffer=>{
+    if (!buffer || ctx.state!=='running' || useProfile.getState().settings.muted) return
+    const {offset,duration,fade}=soundDesign.turnClock
+    const length=Math.min(duration,buffer.duration-offset)
+    if (length<=0) return
+    const start=ctx.currentTime
+    const end=start+length
+    const source=ctx.createBufferSource()
+    const gain=ctx.createGain()
+    source.buffer=buffer
+    source.connect(gain)
+    gain.connect(output)
+    gain.gain.setValueAtTime(1,Math.max(start,end-fade))
+    gain.gain.linearRampToValueAtTime(0,end)
+    source.onended=()=>{source.disconnect();gain.disconnect()}
+    source.start(start,offset,length)
+  })
 }
 
 export function prepareMapMusic() {

@@ -155,7 +155,7 @@ export function App() {
     <div className={'app'+(animated?'':' no-animation')}
       onClickCapture={event=>{
         if(!audioAttempted.current){audioAttempted.current=true;unlockAudio(true)}
-        else if ((event.target as Element).closest('button')) sound('click')
+        else if ((event.target as Element).closest('button:not([data-guide-target="end-turn"])')) sound('click')
       }}
       onKeyDownCapture={event=>{if(!audioAttempted.current && ['Enter',' '].includes(event.key)){audioAttempted.current=true;unlockAudio()}}}>
       {!inGame&&<header className="app-header"><div><Brand home={()=>{if(!busy)home()}}/>
