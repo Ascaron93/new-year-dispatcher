@@ -1,15 +1,17 @@
 import { useProfile } from './services/profile.ts'
+import menuMusicUrl from './assets/global-map-christmas.mp3?url'
 
-type Cue = 'menu' | 'start' | 'peak' | 'final' | 'win' | 'loss'
 type Instrument = 'piano' | 'bell' | 'strings' | 'bass' | 'drum'
 const pieces = {
-  menu:{tempo:72, roots:[50,46,53,48], tune:[14,9,-1,7,12,-1,9,5], drum:false},
+  submenus:{tempo:72, roots:[50,46,53,48], tune:[14,9,-1,7,12,-1,9,5], drum:false},
   start:{tempo:96,roots:[50,53,48,55],tune:[12,7,9,-1,14,12,7,-1],drum:false},
   peak:{tempo:116,roots:[50,46,43,45],tune:[0,-1,7,10,12,7,3,7],drum:true},
   final:{tempo:132,roots:[50,46,43,45],tune:[12,7,12,15,14,7,17,19],drum:true},
   win:{tempo:90,roots:[53,55,58,48],tune:[12,16,19,-1,21,19,16,12],drum:false},
   loss:{tempo:60,roots:[50,46,48,45],tune:[12,-1,10,-1,7,5,-1,3],drum:false},
 } as const
+type SynthCue = keyof typeof pieces
+type Cue = 'menu' | SynthCue
 const effects = {
   click:[65],message:[72,76],incident:[64,60],critical:[53,54,53],resolve:[64,69,76],error:[56,51],
   move:[62,66,69],delivery:[67,71,74,79],magic:[74,81,86,88],countdown:[76],midnight:[67,72,76,79,84],
@@ -20,7 +22,9 @@ let context: AudioContext | undefined
 let master: GainNode | undefined
 let music: GainNode | undefined
 let fx: GainNode | undefined
-let track: { gain: GainNode; cue: Cue; step: number; next: number } | undefined
+let track: { gain: GainNode; cue: SynthCue; step: number; next: number } | undefined
+let menuTrack: { audio: HTMLAudioElement; gain: GainNode; pauseTimer?: number } | undefined
+let menuFailed = false
 let desired: Cue = 'menu'
 let interval: number | undefined
 let activeNotes = 0
@@ -48,15 +52,61 @@ export async function enableAudio() {
       music.connect(master);fx.connect(master);master.connect(limiter);limiter.connect(context.destination)
       volumes()
     }
-    if (context.state !== 'running') await context.resume()
+    const resume = context.state !== 'running' ? context.resume() : undefined
+    // Both playback APIs need to be started in the user's activation handler.
+    if (desired === 'menu') playMenu()
+    await resume
     if (interval === undefined) interval = window.setInterval(schedule,90)
+    schedule()
     return true
   } catch {return false}
 }
 
 export function musicFor(cue: Cue) {
+  if (cue === desired) return
+  const previous = desired
   desired = cue
+  if (cue === 'menu') playMenu()
+  else if (previous === 'menu') fadeMenuOut()
   schedule()
+}
+
+function playMenu() {
+  if (!context || !music) return
+  if (!menuTrack) {
+    const audio = new Audio()
+    audio.preload = 'auto'
+    audio.loop = true
+    const gain = context.createGain()
+    gain.gain.value = 0
+    try {context.createMediaElementSource(audio).connect(gain)}
+    catch {menuPlaybackFailed();return}
+    gain.connect(music)
+    audio.addEventListener('error',menuPlaybackFailed)
+    menuTrack = {audio,gain}
+    audio.src = menuMusicUrl
+  }
+  const {audio,gain,pauseTimer} = menuTrack
+  window.clearTimeout(pauseTimer)
+  menuFailed = false
+  gain.gain.setTargetAtTime(1,context.currentTime,.26)
+  void audio.play().catch(error=>{
+    if (desired==='menu' && !(error instanceof DOMException && error.name==='AbortError')) menuPlaybackFailed()
+  })
+}
+
+function menuPlaybackFailed() {
+  menuFailed = true
+  fadeMenuOut()
+  schedule()
+}
+
+function fadeMenuOut() {
+  if (!context || !menuTrack) return
+  const player = menuTrack
+  window.clearTimeout(player.pauseTimer)
+  player.gain.gain.setTargetAtTime(0,context.currentTime,.15)
+  player.pauseTimer = window.setTimeout(()=>player.audio.pause(),850)
 }
 
 function note(output: GainNode, pitch: number, start: number, length: number, volume: number, instrument: Instrument) {
@@ -80,20 +130,26 @@ function note(output: GainNode, pitch: number, start: number, length: number, vo
   osc.onended = () => {osc.disconnect();filter.disconnect();envelope.disconnect();activeNotes--}
 }
 
+function retireSynth(now:number) {
+  if (!track) return
+  const retiring = track.gain
+  retiring.gain.setTargetAtTime(0,now,.38)
+  window.setTimeout(()=>retiring.disconnect(),2700)
+  track = undefined
+}
+
 function schedule() {
   if (!context || !music || context.state !== 'running') return
   const now = context.currentTime
-  if (track?.cue !== desired) {
-    if (track) {
-      const retiring = track.gain
-      retiring.gain.setTargetAtTime(0,now,.38)
-      window.setTimeout(()=>retiring.disconnect(),2700)
-    }
+  const cue = desired==='menu' && menuFailed ? 'submenus' : desired
+  if (cue==='menu') {retireSynth(now);return}
+  if (track?.cue !== cue) {
+    retireSynth(now)
     const gain = context.createGain()
     gain.gain.setValueAtTime(0,now)
     gain.gain.setTargetAtTime(1,now,.35)
     gain.connect(music)
-    track = {gain,cue:desired,step:0,next:now+.06}
+    track = {gain,cue,step:0,next:now+.06}
   }
   const piece = pieces[track.cue]
   const beat = 60 / piece.tempo

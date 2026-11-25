@@ -64,6 +64,7 @@ export function App() {
   }
   function navigate(target:Screen) {
     if (busy) return
+    if (screen==='menu' && target!=='menu') musicFor('submenus')
     if (target==='ranking') setRankingBack(screen==='report'?'report':'menu')
     setScreen(target)
   }

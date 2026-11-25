@@ -154,10 +154,15 @@ test('сбой сети, повреждённое хранилище, звук �
   await expect(page.getByRole('button',{name:'Начать операцию'})).toBeEnabled()
 })
 
-test('музыка запускается после жеста и продолжает работать на игровой стадии',async({page})=>{
+test('трек меню зацикливается после жеста и уступает место игровой музыке',async({page})=>{
   await page.addInitScript(()=>{
-    const audio=window as Window&{testNotes?:number}
+    const audio=window as Window&{testNotes?:number;testMenuAudio?:HTMLMediaElement}
     audio.testNotes=0
+    const mediaSource=AudioContext.prototype.createMediaElementSource
+    AudioContext.prototype.createMediaElementSource=function(element:HTMLMediaElement) {
+      audio.testMenuAudio=element
+      return mediaSource.call(this,element)
+    }
     const start=OscillatorNode.prototype.start
     OscillatorNode.prototype.start=function(when?:number) {
       audio.testNotes=(audio.testNotes??0)+1
@@ -165,12 +170,23 @@ test('музыка запускается после жеста и продол�
     }
   })
   const notes=()=>page.evaluate(()=>(window as Window&{testNotes?:number}).testNotes??0)
+  const menu=()=>page.evaluate(()=>{
+    const element=(window as Window&{testMenuAudio?:HTMLMediaElement}).testMenuAudio
+    return element && {src:element.currentSrc,paused:element.paused,loop:element.loop,time:element.currentTime}
+  })
   await page.goto('/')
   expect(await notes()).toBe(0)
+  expect(await menu()).toBeUndefined()
+  await page.getByLabel('Игровое имя').click()
+  await expect.poll(menu).toEqual(expect.objectContaining({src:expect.stringContaining('global-map-christmas'),paused:false,loop:true}))
+  await expect.poll(async()=>(await menu())?.time??0).toBeGreaterThan(0)
   await page.getByRole('button',{name:/Настройки/}).click()
+  await expect.poll(async()=>(await menu())?.paused).toBe(true)
   await expect.poll(notes).toBeGreaterThan(3)
   await page.getByRole('button',{name:'Назад'}).click()
+  await expect.poll(async()=>(await menu())?.paused).toBe(false)
   const menuNotes=await notes()
   await page.getByRole('button',{name:'Начать операцию'}).click()
+  await expect.poll(async()=>(await menu())?.paused).toBe(true)
   await expect.poll(notes).toBeGreaterThan(menuNotes+4)
 })
