@@ -22,7 +22,7 @@ function Graph({label,history,value,max,color}:{
     </svg><div><time>{gameTime(0)}</time><time>21:00</time><time>00:00</time></div></figure>
 }
 
-export function ReportScreen({home,again,rankings}:{home:()=>void;again:()=>void;rankings:()=>void}) {
+export function ReportScreen({home,again,rankings,motionEnabled}:{home:()=>void;again:()=>void;rankings:()=>void;motionEnabled:boolean}) {
   const session = useSession(state=>state.current)!
   const {game,ranked} = session
   const result = score(game)
@@ -82,7 +82,7 @@ export function ReportScreen({home,again,rankings}:{home:()=>void;again:()=>void
     ['Пропущено',number(game.missed)],['Бюджет',number(game.budget)+' кр.'],['Мораль',pct(game.morale/100)],['Инфраструктура',pct(game.integrity/100)],
   ]
   return <main className="page report"><PageHead title="Итоговый отчёт" detail="Операция завершена · 1 января 2027, 00:00" back={home}/>
-    <motion.section initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} className={'panel report-hero '+(won?'win':'loss')}>
+    <motion.section initial={motionEnabled?{opacity:0,y:10}:false} animate={{opacity:1,y:0}} className={'panel report-hero '+(won?'win':'loss')}>
       <div className="fireworks" aria-hidden="true">{[0,1,2].map(i=><i key={i}/>)}</div>
       <div className="report-insignia"><Trophy size={38}/></div>
       <div><span className="report-state">{won?'ЦЕЛЬ ДОСТИГНУТА':'ИТОГ ОПЕРАЦИИ'}</span><h2>{result.rank}</h2><p><Medal size={17}/>{result.title}</p></div>

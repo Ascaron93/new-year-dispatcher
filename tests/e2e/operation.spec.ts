@@ -21,6 +21,7 @@ test('интерактивный инструктаж и сохранение с
 })
 
 test('тренировка, пауза, ускорение, отчёт, выгрузка и повторная игра',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await page.clock.install()
   await page.getByRole('button',{name:'Начать операцию'}).click()
@@ -34,6 +35,7 @@ test('тренировка, пауза, ускорение, отчёт, выгр
   await page.getByRole('button',{name:'Продолжить'}).click()
   await page.clock.fastForward(92000)
   await expect(page.getByRole('heading',{name:'Итоговый отчёт'})).toBeVisible()
+  await expect(page.locator('.report-hero')).toHaveCSS('opacity','1')
   await expect(page.getByRole('img',{name:'График · Доставка'})).toBeVisible()
   const download=page.waitForEvent('download')
   await page.getByRole('button',{name:'Скачать изображение'}).click()
@@ -67,6 +69,7 @@ test('рейтинговая операция, явная публикация �
   // Advance the browser and test database clocks separately. Production uses real timestamps.
   expect((await request.post('/__test/age/'+id)).status()).toBe(204)
   await page.clock.fastForward(361000)
+  const points = await page.locator('.report-hero .points strong').innerText()
   await page.getByRole('button',{name:'Опубликовать результат'}).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button',{name:'Опубликовать',exact:true}).click()
@@ -76,6 +79,7 @@ test('рейтинговая операция, явная публикация �
   await page.clock.runFor(300)
   await expect(page.getByText('Снежный дозор')).toBeVisible()
   await expect(page.getByText('Вы',{exact:true})).toBeVisible()
+  await expect(page.getByRole('row').filter({hasText:'Снежный дозор'}).locator('td').nth(2)).toHaveText(points)
   const second=await browser.newContext()
   try {
     const other=await second.newPage()

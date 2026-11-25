@@ -91,7 +91,7 @@ export function App() {
   const inGame = screen==='game'||screen==='tutorial'
   const openPage = screen==='menu'?<Menu navigate={navigate} start={start} busy={busy} error={error}/>:
     inGame?<GameScreen onHome={home} onRestart={()=>useSession.getState().start('practice')} onLearn={tutorialComplete} motionEnabled={animated}/>:
-    screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')}/>:
+    screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')} motionEnabled={animated}/>:
     screen==='ranking'?<RankingScreen back={()=>rankingBack==='report'?setScreen('report'):home()}/>:
     screen==='stats'?<StatsScreen back={home}/>:screen==='settings'?<SettingsScreen back={home}/>:<AboutScreen back={home}/>
 

@@ -136,6 +136,7 @@ input::placeholder {color:#8298ae}
 .mission-header>div.mission-progress {display:grid;align-content:center;gap:7px}
 .mission-progress small,.mission-progress small span {display:flex;align-items:center;gap:4px}
 .mission-progress small {justify-content:space-between}
+.mission-progress small .plan-short {display:none}
 .mission-progress b {color:var(--cyan);font-size:15px;letter-spacing:-.02em}
 .progress-track,.mini-bar {height:6px;border-radius:10px;background:#25374b;overflow:hidden;display:block}
 .progress-track i,.mini-bar i {height:100%;display:block;background:#73d6ec;border-radius:10px;transition:width .45s ease}
@@ -346,6 +347,7 @@ th {color:var(--muted);font-weight:650}
 .points strong {font-size:clamp(30px,6vw,72px);display:block;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .points span {font-size:10px;letter-spacing:.13em}
 .report-actions {margin-bottom:12px}
+.report>.form-note {margin-bottom:12px}
 .report-grid {display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .report-stats {display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .report-stats b {font-size:14px}
@@ -391,6 +393,8 @@ th {color:var(--muted);font-weight:650}
   .mission-header {grid-template-columns:repeat(6,minmax(0,1fr));padding-top:8px;padding-bottom:8px}
   .mission-header>div,.incident-jump {padding:0 7px;gap:5px}
   .mission-header small {font-size:8.5px}
+  .mission-progress small .plan-label {display:none}
+  .mission-progress small .plan-short {display:block}
   .mission-header strong {font-size:17px}
   .mission-clock strong {font-size:23px}
   .metric-icon {width:27px;height:29px}
@@ -445,7 +449,7 @@ th {color:var(--muted);font-weight:650}
   .legend span {font-size:9px}
   .compact-regions {display:grid;gap:4px;grid-template-columns:repeat(3,1fr)}
   .compact-regions button {font-size:10px;padding:3px;min-height:30px}
-  .resource-rows {display:grid;grid-template-columns:1fr 1fr;gap:3px 7px}
+  .resource-rows {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 7px}
   .resource {min-height:43px}
   .resource-arrow {width:10px}
   .resource-data small {white-space:normal}
@@ -469,4 +473,8 @@ th {color:var(--muted);font-weight:650}
   .report-hero h2 {font-size:20px}
   .report-actions button {font-size:11px;padding:6px;min-height:33px}
   .form-grid {grid-template-columns:1fr 1fr}
+}
+@media (min-width:681px) and (max-width:1130px), (max-width:380px) {
+  .resource-data>span:first-child {display:grid;gap:1px}
+  .resource-data small {white-space:normal;overflow-wrap:anywhere}
 }

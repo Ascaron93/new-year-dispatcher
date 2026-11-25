@@ -152,7 +152,7 @@ export function GameScreen({onHome,onRestart,onLearn,motionEnabled}: {
     <div className="mission-header panel">
       <div className={'mission-clock'+(remaining<=10?' countdown':'')}><span className="metric-icon"><Clock3 size={23}/></span><div><small>ДО ПОЛУНОЧИ</small><strong>{counter(remaining)}</strong></div></div>
       <div className="mission-time"><small>{stage.title}</small><strong>{gameTime(game.second)}</strong></div>
-      <div className="mission-progress"><small><span><Crosshair size={13}/> ВЫПОЛНЕНИЕ ПЛАНА</span><b>{pct(total.rate,1)}</b></small>
+      <div className="mission-progress"><small><span className="plan-label"><Crosshair size={13}/> ВЫПОЛНЕНИЕ ПЛАНА</span><span className="plan-short">ПЛАН</span><b>{pct(total.rate,1)}</b></small>
         <div className="progress-track" role="progressbar" aria-label="Выполнение плана" aria-valuenow={Math.round(total.rate*100)}><i style={{width:(total.rate*100)+'%'}}/></div></div>
       <div className="mission-metric"><Gift size={18}/><div><small>ДОСТАВЛЕНО</small><strong key={total.delivered} className="counter-change">{number(total.delivered)} <em>/ {number(total.orders)}</em></strong></div></div>
       <div className={'mission-metric'+(total.errorRate>RULES.errorGoal?' red':'')}><SquareActivity size={18}/><div><small>ОШИБКИ</small><strong>{pct(total.errorRate,1)}</strong></div></div>

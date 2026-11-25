@@ -16,4 +16,6 @@ test('игра на экране шириной 393 пикселя без гор
   await expect(page.getByRole('region',{name:'Входящие инциденты'})).toBeFocused()
   await page.evaluate(()=>window.scrollTo(0,0))
   if(process.env.QA_SCREENSHOTS&&testInfo.project.name==='mobile') await page.screenshot({path:'.tools/mobile-game.png',animations:'disabled',fullPage:true})
+  await page.setViewportSize({width:320,height:720})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
