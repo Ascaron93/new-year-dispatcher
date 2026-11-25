@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
+import { RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
 
 const endTurn = (page:Page) => page.getByRole('button',{name:'Завершить ход',exact:true})
 
@@ -154,7 +154,7 @@ test('сбой сети, повреждённое хранилище, звук �
   await expect(page.getByRole('button',{name:'Начать операцию'})).toBeEnabled()
 })
 
-test('записи меню и карты зацикливаются и переключаются по экрану',async({page})=>{
+test('записи меню, карты и победы включаются на нужных экранах',async({page})=>{
   await page.addInitScript(()=>{
     const audio=window as Window&{testNotes?:number;testRecordings?:{element:HTMLMediaElement;gain:AudioParam}[]}
     audio.testNotes=0
@@ -186,6 +186,7 @@ test('записи меню и карты зацикливаются и пере
   },name)
   const menu=()=>recording('global-map-christmas')
   const map=()=>recording('strategic-silence')
+  const victory=()=>recording('sleigh-bells-and-fireflies')
   await page.goto('/')
   expect(await notes()).toBe(0)
   expect(await menu()).toBeUndefined()
@@ -209,4 +210,23 @@ test('записи меню и карты зацикливаются и пере
   await finish(page,TOTAL_TURNS-20)
   await expect(page.getByRole('heading',{name:'Итоговый отчёт'})).toBeVisible()
   await expect.poll(async()=>(await map())?.paused).toBe(true)
+  await expect(page.getByText('ИТОГ ОПЕРАЦИИ',{exact:true})).toBeVisible()
+  expect(await victory()).toBeUndefined()
+
+  await page.getByRole('button',{name:'Начать новую игру'}).click()
+  await page.getByRole('button',{name:'Начать операцию'}).click()
+  // Set up a successful final turn to exercise the real report transition.
+  await page.evaluate(async ({moduleUrl,lastTurn})=>{
+    const {useSession}=await import(moduleUrl)
+    const {game}=useSession.getState().current
+    game.second=lastTurn
+    game.nextIncident=Infinity
+    for (const region of game.regions) region.delivered=region.orders
+  },{moduleUrl:'/src/services/session.ts',lastTurn:RULES.duration-RULES.turnMinutes})
+  await endTurn(page).click()
+  await expect(page.getByText('ЦЕЛЬ ДОСТИГНУТА',{exact:true})).toBeVisible()
+  await expect.poll(victory).toEqual(expect.objectContaining({paused:false,loop:true}))
+  await expect.poll(async()=>(await victory())?.time??0).toBeGreaterThan(0)
+  await page.getByRole('button',{name:'В главное меню'}).click()
+  await expect.poll(async()=>(await victory())?.paused).toBe(true)
 })

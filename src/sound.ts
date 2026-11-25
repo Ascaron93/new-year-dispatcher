@@ -1,6 +1,7 @@
 import { useProfile } from './services/profile.ts'
 import menuMusicUrl from './assets/global-map-christmas.mp3?url'
 import mapMusicUrl from './assets/strategic-silence.mp3?url'
+import victoryMusicUrl from './assets/sleigh-bells-and-fireflies.mp3?url'
 
 type Instrument = 'piano' | 'bell' | 'strings' | 'bass' | 'drum'
 const pieces = {
@@ -16,6 +17,7 @@ type Cue = 'menu' | SynthCue
 const recordings = {
   menu: {url:menuMusicUrl,level:1},
   map: {url:mapMusicUrl,level:.30},
+  victory: {url:victoryMusicUrl,level:1},
 } as const
 type RecordingCue = keyof typeof recordings
 type Recording = {audio:HTMLAudioElement;gain:GainNode;pauseTimer?:number}
@@ -90,6 +92,7 @@ export function prepareMapMusic() {
 
 function recordingFor(cue:Cue): RecordingCue | undefined {
   if (cue==='menu') return 'menu'
+  if (cue==='win') return 'victory'
   if (cue==='start' || cue==='peak' || cue==='final') return 'map'
 }
 
@@ -112,6 +115,7 @@ function playRecording(cue:RecordingCue,level:number=recordings[cue].level) {
   const {audio,gain,pauseTimer} = player
   window.clearTimeout(pauseTimer)
   failedRecordings.delete(cue)
+  if (cue==='victory' && audio.currentTime>0) audio.currentTime = 0
   gain.gain.setTargetAtTime(level,context.currentTime,.26)
   void audio.play().catch(error=>{
     if (recordingFor(desired)===cue && !(error instanceof DOMException && error.name==='AbortError')) recordingFailed(cue)
