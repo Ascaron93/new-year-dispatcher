@@ -16,6 +16,7 @@ import { firstReassignment, firstTransfer } from '../../supabase/functions/_shar
 import { Modal, SettingsFields, SoundButton } from '../components/ui.tsx'
 import { WorldMap } from '../components/Map.tsx'
 import { RadioDialog, RadioPortrait } from '../components/RadioDialog.tsx'
+import { TurnClock } from '../components/TurnClock.tsx'
 import { number, pct } from '../format.ts'
 import { useSession } from '../services/session.ts'
 import { useProfile } from '../services/profile.ts'
@@ -28,20 +29,6 @@ import { guideCues, welcome } from '../story/guide.config.ts'
 
 type Tool = keyof typeof departments
 const turnAnimationMs=1000
-
-function TurnClock({running,onClick}:{running:boolean;onClick:()=>void}) {
-  return <button type="button" className="primary end-turn" data-guide-target="end-turn" data-running={running||undefined}
-    aria-label="Завершить ход" title="Завершить ход" disabled={running} onClick={onClick}>
-    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
-      {Array.from({length:12},(_,index)=><path key={index} d={index%3===0?'M16 2.5v3.5':'M16 3v1.7'}
-        transform={'rotate('+(30*index)+' 16 16)'} strokeWidth={index%3===0?1.8:1.2}/>)}
-      <g className="turn-clock-hands" strokeWidth="2">
-        <path d="M16 9v7l5 3"/>
-        <circle cx="16" cy="16" r="1" fill="currentColor"/>
-      </g>
-    </svg>
-  </button>
-}
 
 function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
   const ready = REGIONS.reduce((sum,region)=>sum + crewAt(game,region.id).length,0)

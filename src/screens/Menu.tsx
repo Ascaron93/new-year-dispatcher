@@ -4,12 +4,14 @@ import { RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
 import { useProfile, playerName } from '../services/profile.ts'
 import { rankingEnabled } from '../services/ranking.ts'
 import { world } from '../story/world.config.ts'
+import { MenuSnow } from '../components/MenuSnow.tsx'
 
 export type Screen = 'menu' | 'game' | 'settings' | 'blackout' | 'report' | 'ranking' | 'stats' | 'about'
 
 export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => void;start:() => void;busy:boolean;error:string}) {
   const name = useProfile(state => state.name)
   const rename = useProfile(state => state.rename)
+  const showSnow = useProfile(state => state.settings.motion)
   const [touched,setTouched] = useState(false)
   const [fullscreen,setFullscreen] = useState(()=>Boolean(document.fullscreenElement))
   const [fullscreenError,setFullscreenError] = useState('')
@@ -34,7 +36,7 @@ export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => vo
   return <main className="menu">
     <section className="hero">
       <div className="hero-photo" aria-hidden="true"/>
-      <div className="snow" aria-hidden="true"><i/><i/><i/></div>
+      {showSnow&&<MenuSnow/>}
       <div className="hero-coordinate" aria-hidden="true"><div/><span>90° 00′ N</span><small>СЕВЕРНЫЙ ПОЛЮС</small></div>
       <div className="hero-content">
         <div className="hero-kicker"><i/> 1 ЯНВАРЯ 2027 <span>·</span> СЕВЕРНЫЙ КОНТУР</div>
