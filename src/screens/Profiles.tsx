@@ -95,7 +95,7 @@ export function AboutScreen({back}:{back:()=>void}) {
   return <main className="page narrow"><PageHead title="Об игре" back={back}/>
     <section className="panel content-card"><h2>Новогодний диспетчер · Операция 2027</h2>
     <p>Пошаговая стратегия о последней рабочей смене года. Доставьте подарки по всему миру за 24 хода.</p>
-    <p className="muted">В главном меню звучит Global Map Christmas. Игровую музыку и эффекты синтезирует Web Audio. Геоданные карты — Natural Earth.</p>
+    <p className="muted">В главном меню звучит Global Map Christmas, на карте операции — Strategic Silence. Геоданные карты — Natural Earth.</p>
     <p className="muted">Автор проекта · {author || 'имя не указано'}</p>
     <a className="text-button" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Лицензия геоданных <ArrowUpRight size={15}/></a></section>
   </main>

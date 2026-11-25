@@ -1,5 +1,6 @@
 import { useProfile } from './services/profile.ts'
 import menuMusicUrl from './assets/global-map-christmas.mp3?url'
+import mapMusicUrl from './assets/strategic-silence.mp3?url'
 
 type Instrument = 'piano' | 'bell' | 'strings' | 'bass' | 'drum'
 const pieces = {
@@ -12,6 +13,12 @@ const pieces = {
 } as const
 type SynthCue = keyof typeof pieces
 type Cue = 'menu' | SynthCue
+const recordings = {
+  menu: {url:menuMusicUrl,level:1},
+  map: {url:mapMusicUrl,level:.30},
+} as const
+type RecordingCue = keyof typeof recordings
+type Recording = {audio:HTMLAudioElement;gain:GainNode;pauseTimer?:number}
 const effects = {
   click:[65],message:[72,76],incident:[64,60],critical:[53,54,53],resolve:[64,69,76],error:[56,51],
   move:[62,66,69],delivery:[67,71,74,79],magic:[74,81,86,88],countdown:[76],midnight:[67,72,76,79,84],
@@ -23,8 +30,8 @@ let master: GainNode | undefined
 let music: GainNode | undefined
 let fx: GainNode | undefined
 let track: { gain: GainNode; cue: SynthCue; step: number; next: number } | undefined
-let menuTrack: { audio: HTMLAudioElement; gain: GainNode; pauseTimer?: number } | undefined
-let menuFailed = false
+const players: Partial<Record<RecordingCue,Recording>> = {}
+const failedRecordings = new Set<RecordingCue>()
 let desired: Cue = 'menu'
 let interval: number | undefined
 let activeNotes = 0
@@ -54,7 +61,8 @@ export async function enableAudio() {
     }
     const resume = context.state !== 'running' ? context.resume() : undefined
     // Both playback APIs need to be started in the user's activation handler.
-    if (desired === 'menu') playMenu()
+    const recording = recordingFor(desired)
+    if (recording) playRecording(recording)
     await resume
     if (interval === undefined) interval = window.setInterval(schedule,90)
     schedule()
@@ -64,46 +72,61 @@ export async function enableAudio() {
 
 export function musicFor(cue: Cue) {
   if (cue === desired) return
-  const previous = desired
+  const previousRecording = recordingFor(desired)
+  const nextRecording = recordingFor(cue)
   desired = cue
-  if (cue === 'menu') playMenu()
-  else if (previous === 'menu') fadeMenuOut()
+  if (previousRecording !== nextRecording) {
+    if (previousRecording) fadeRecordingOut(previousRecording)
+    if (nextRecording) playRecording(nextRecording)
+  }
   schedule()
 }
 
-function playMenu() {
+export function prepareMapMusic() {
+  // A ranked session opens asynchronously. Start muted during the submit gesture.
+  playRecording('map',0)
+  return ()=>{if(recordingFor(desired)!=='map') fadeRecordingOut('map')}
+}
+
+function recordingFor(cue:Cue): RecordingCue | undefined {
+  if (cue==='menu') return 'menu'
+  if (cue==='start' || cue==='peak' || cue==='final') return 'map'
+}
+
+function playRecording(cue:RecordingCue,level:number=recordings[cue].level) {
   if (!context || !music) return
-  if (!menuTrack) {
+  let player = players[cue]
+  if (!player) {
     const audio = new Audio()
     audio.preload = 'auto'
     audio.loop = true
     const gain = context.createGain()
     gain.gain.value = 0
     try {context.createMediaElementSource(audio).connect(gain)}
-    catch {menuPlaybackFailed();return}
+    catch {recordingFailed(cue);return}
     gain.connect(music)
-    audio.addEventListener('error',menuPlaybackFailed)
-    menuTrack = {audio,gain}
-    audio.src = menuMusicUrl
+    audio.addEventListener('error',()=>recordingFailed(cue))
+    player = players[cue] = {audio,gain}
+    audio.src = recordings[cue].url
   }
-  const {audio,gain,pauseTimer} = menuTrack
+  const {audio,gain,pauseTimer} = player
   window.clearTimeout(pauseTimer)
-  menuFailed = false
-  gain.gain.setTargetAtTime(1,context.currentTime,.26)
+  failedRecordings.delete(cue)
+  gain.gain.setTargetAtTime(level,context.currentTime,.26)
   void audio.play().catch(error=>{
-    if (desired==='menu' && !(error instanceof DOMException && error.name==='AbortError')) menuPlaybackFailed()
+    if (recordingFor(desired)===cue && !(error instanceof DOMException && error.name==='AbortError')) recordingFailed(cue)
   })
 }
 
-function menuPlaybackFailed() {
-  menuFailed = true
-  fadeMenuOut()
+function recordingFailed(cue:RecordingCue) {
+  failedRecordings.add(cue)
+  fadeRecordingOut(cue)
   schedule()
 }
 
-function fadeMenuOut() {
-  if (!context || !menuTrack) return
-  const player = menuTrack
+function fadeRecordingOut(cue:RecordingCue) {
+  const player = players[cue]
+  if (!context || !player) return
   window.clearTimeout(player.pauseTimer)
   player.gain.gain.setTargetAtTime(0,context.currentTime,.15)
   player.pauseTimer = window.setTimeout(()=>player.audio.pause(),850)
@@ -141,8 +164,9 @@ function retireSynth(now:number) {
 function schedule() {
   if (!context || !music || context.state !== 'running') return
   const now = context.currentTime
-  const cue = desired==='menu' && menuFailed ? 'submenus' : desired
-  if (cue==='menu') {retireSynth(now);return}
+  const recording = recordingFor(desired)
+  if (recording && !failedRecordings.has(recording)) {retireSynth(now);return}
+  const cue = desired==='menu' ? 'submenus' : desired
   if (track?.cue !== cue) {
     retireSynth(now)
     const gain = context.createGain()

@@ -13,7 +13,7 @@ import { ReportScreen } from './screens/Report.tsx'
 import { playerName, useProfile } from './services/profile.ts'
 import { openSession } from './services/ranking.ts'
 import { interrupted, useSession } from './services/session.ts'
-import { enableAudio, musicFor, sound } from './sound.ts'
+import { enableAudio, musicFor, prepareMapMusic, sound } from './sound.ts'
 
 export function App() {
   const [screen,setScreen] = useState<Screen>('menu')
@@ -75,13 +75,14 @@ export function App() {
     const name = playerName(useProfile.getState().name)
     if (!name) {setError('Проверьте игровое имя.');return}
     setBusy(true)
+    const finishMusicPreparation = prepareMapMusic()
     try {
       const session = await openSession(name)
       if (session.version!==RULES.version) throw new Error('Версия игры изменилась. Обновите страницу и начните новую операцию.')
       useProfile.getState().rename(name)
       useSession.getState().start('ranked',{ranked:session,guide});setScreen('game')
     } catch (reason) {setError(reason instanceof Error?reason.message:'Не удалось начать рейтинговую игру.')}
-    finally {setBusy(false)}
+    finally {finishMusicPreparation();setBusy(false)}
   }
 
   function unlockAudio(playClick = false) {

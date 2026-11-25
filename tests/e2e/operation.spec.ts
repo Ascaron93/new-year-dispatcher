@@ -154,14 +154,23 @@ test('сбой сети, повреждённое хранилище, звук �
   await expect(page.getByRole('button',{name:'Начать операцию'})).toBeEnabled()
 })
 
-test('трек меню зацикливается после жеста и уступает место игровой музыке',async({page})=>{
+test('записи меню и карты зацикливаются и переключаются по экрану',async({page})=>{
   await page.addInitScript(()=>{
-    const audio=window as Window&{testNotes?:number;testMenuAudio?:HTMLMediaElement}
+    const audio=window as Window&{testNotes?:number;testRecordings?:{element:HTMLMediaElement;gain:AudioParam}[]}
     audio.testNotes=0
+    audio.testRecordings=[]
+    const mediaElements=new WeakMap<AudioNode,HTMLMediaElement>()
     const mediaSource=AudioContext.prototype.createMediaElementSource
     AudioContext.prototype.createMediaElementSource=function(element:HTMLMediaElement) {
-      audio.testMenuAudio=element
-      return mediaSource.call(this,element)
+      const node=mediaSource.call(this,element)
+      mediaElements.set(node,element)
+      return node
+    }
+    const connect=AudioNode.prototype.connect
+    AudioNode.prototype.connect=function(this:AudioNode,destination:AudioNode|AudioParam,...indices:number[]) {
+      const element=mediaElements.get(this)
+      if(element && destination instanceof GainNode) audio.testRecordings?.push({element,gain:destination.gain})
+      return Reflect.apply(connect,this,[destination,...indices])
     }
     const start=OscillatorNode.prototype.start
     OscillatorNode.prototype.start=function(when?:number) {
@@ -170,23 +179,34 @@ test('трек меню зацикливается после жеста и ус
     }
   })
   const notes=()=>page.evaluate(()=>(window as Window&{testNotes?:number}).testNotes??0)
-  const menu=()=>page.evaluate(()=>{
-    const element=(window as Window&{testMenuAudio?:HTMLMediaElement}).testMenuAudio
-    return element && {src:element.currentSrc,paused:element.paused,loop:element.loop,time:element.currentTime}
-  })
+  const recording=(name:string)=>page.evaluate(name=>{
+    const audio=window as Window&{testRecordings?:{element:HTMLMediaElement;gain:AudioParam}[]}
+    const player=audio.testRecordings?.find(({element})=>element.src.includes(name))
+    return player && {paused:player.element.paused,loop:player.element.loop,time:player.element.currentTime,level:player.gain.value}
+  },name)
+  const menu=()=>recording('global-map-christmas')
+  const map=()=>recording('strategic-silence')
   await page.goto('/')
   expect(await notes()).toBe(0)
   expect(await menu()).toBeUndefined()
   await page.getByLabel('Игровое имя').click()
-  await expect.poll(menu).toEqual(expect.objectContaining({src:expect.stringContaining('global-map-christmas'),paused:false,loop:true}))
+  await expect.poll(menu).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await menu())?.time??0).toBeGreaterThan(0)
   await page.getByRole('button',{name:/Настройки/}).click()
   await expect.poll(async()=>(await menu())?.paused).toBe(true)
   await expect.poll(notes).toBeGreaterThan(3)
   await page.getByRole('button',{name:'Назад'}).click()
   await expect.poll(async()=>(await menu())?.paused).toBe(false)
-  const menuNotes=await notes()
+  await page.getByRole('checkbox',{name:'Подсказки в начале игры'}).uncheck()
   await page.getByRole('button',{name:'Начать операцию'}).click()
   await expect.poll(async()=>(await menu())?.paused).toBe(true)
-  await expect.poll(notes).toBeGreaterThan(menuNotes+4)
+  await expect.poll(map).toEqual(expect.objectContaining({paused:false,loop:true}))
+  await expect.poll(async()=>(await map())?.level??0).toBeCloseTo(.30,2)
+  const mapTime=(await map())!.time
+  await finish(page,20)
+  await expect(page.locator('.mission-time strong')).toHaveText('23:00')
+  await expect.poll(async()=>(await map())?.time??0).toBeGreaterThan(mapTime)
+  await finish(page,TOTAL_TURNS-20)
+  await expect(page.getByRole('heading',{name:'Итоговый отчёт'})).toBeVisible()
+  await expect.poll(async()=>(await map())?.paused).toBe(true)
 })
