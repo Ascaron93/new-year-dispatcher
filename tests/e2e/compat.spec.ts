@@ -7,6 +7,7 @@ test('меню и диспетчерская при 1280 × 720',async({page},te
   await page.goto('/')
   await expect(page.getByRole('heading',{name:/Новогодний диспетчер/})).toBeVisible()
   await page.evaluate(()=>document.fonts.ready)
+  await page.getByRole('checkbox',{name:'Подсказки в начале игры'}).uncheck()
   if(process.env.QA_SCREENSHOTS&&testInfo.project.name==='chromium') await page.screenshot({path:'.tools/menu.png',animations:'disabled'})
   await page.getByRole('button',{name:'Начать операцию'}).click()
   await expect(page.getByRole('heading',{name:'Карта операции'})).toBeVisible()

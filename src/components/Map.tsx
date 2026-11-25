@@ -61,6 +61,7 @@ export function WorldMap({game,selected,onSelect,animated}: {game:Game;selected:
           const weather = weatherAt(game,region.id) === 'Снежная буря'
           return <g key={region.id} transform={'translate('+x+' '+y+')'}
             className={'map-node ' + status.key + (selected===region.id ? ' selected' : '')}
+            data-guide-target={region.id==='eu'?'europe':undefined}
             tabIndex={0} role="button" aria-label={meta.name + ', ' + status.label} aria-pressed={selected === region.id}
             onClick={() => onSelect(region.id)} onKeyDown={event => {
               if (event.key === 'Enter' || event.key === ' ') {event.preventDefault();onSelect(region.id)}

@@ -1,19 +1,20 @@
-import { ArrowDownRight, ArrowRight, AudioLines, BookOpen, ChartNoAxesCombined, ChevronRight, Clock3, Globe2, Radio, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, AudioLines, ChartNoAxesCombined, ChevronRight, Clock3, Globe2, Radio, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
 import { useProfile, playerName } from '../services/profile.ts'
 import { rankingEnabled } from '../services/ranking.ts'
 
-export type Screen = 'menu' | 'game' | 'tutorial' | 'settings' | 'report' | 'ranking' | 'stats' | 'about'
+export type Screen = 'menu' | 'game' | 'settings' | 'report' | 'ranking' | 'stats' | 'about'
 
-export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => void;start:(ranked:boolean) => void;busy:boolean;error:string}) {
+export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => void;start:(ranked:boolean,guide:boolean) => void;busy:boolean;error:string}) {
   const name = useProfile(state => state.name)
   const rename = useProfile(state => state.rename)
+  const guideSeen = useProfile(state => state.guideSeen)
   const [mode,setMode] = useState<'practice'|'ranked'>('practice')
   const [touched,setTouched] = useState(false)
+  const [guide,setGuide] = useState(!guideSeen)
   const invalid = mode === 'ranked' && !playerName(name)
   const tiles = [
-    {screen:'tutorial',icon:BookOpen,title:'Обучение',detail:'Практический инструктаж'},
     {screen:'ranking',icon:Trophy,title:'Рейтинг игроков',detail:'Лучшие результаты операции'},
     {screen:'stats',icon:ChartNoAxesCombined,title:'Личная статистика',detail:'Рекорды и история игр'},
     {screen:'settings',icon:Settings2,title:'Настройки',detail:'Звук и анимации'},
@@ -29,7 +30,7 @@ export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => vo
         <p>Распределяйте экипажи, держите мастерскую в строю и доставьте подарки по всему миру до полуночи.</p>
         <div className="mission-facts"><span><Clock3 size={15}/> {TOTAL_TURNS} хода</span><span><Globe2 size={15}/> 6 регионов</span><span><Zap size={15}/> {RULES.actionsPerTurn} действия на ход</span></div>
       </div>
-      <form className="briefing" onSubmit={event => {event.preventDefault();setTouched(true);if(!invalid)start(mode==='ranked')}}>
+      <form className="briefing" onSubmit={event => {event.preventDefault();setTouched(true);if(!invalid)start(mode==='ranked',guide)}}>
         <div className="brief-title"><span><Radio size={18}/></span><div><h2>Выход на смену</h2><p>31 декабря · 18:00</p></div></div>
         <label htmlFor="call-sign">Игровое имя</label>
         <div className="input-wrap"><UserRound size={16}/><input id="call-sign" name="callsign" placeholder="Ваш позывной" value={name} maxLength={48}
@@ -40,6 +41,7 @@ export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => vo
         </div>
         <p className="brief-hint">{mode === 'practice' ? 'Играйте без имени в своём темпе.' : rankingEnabled
           ? 'Имя от 2 до 24 символов. Публикация после последнего хода.' : 'Для рейтинговой игры требуется подключение Supabase.'}</p>
+        <label className="check-label guide-option"><input type="checkbox" checked={guide} disabled={busy} onChange={event=>setGuide(event.target.checked)}/> Подсказки в начале игры</label>
         {touched && invalid && <p className="form-note error" role="alert">Введите имя из 2–24 букв, цифр или символов . _ -</p>}
         {error && <p className="form-note error" role="alert">{error}</p>}
         <button type="submit" className="primary start-button" disabled={busy}>{busy ? 'Устанавливаем связь…' : 'Начать операцию'} <ArrowRight size={19}/></button>

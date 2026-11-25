@@ -5,16 +5,16 @@ export type Settings = { master: number; music: number; effects: number; muted: 
 export type RecordEntry = { id: string; date: string; points: number; rate: number; errors: number; title: string; mode: 'practice' | 'ranked' }
 type Profile = {
   name: string; settings: Settings; games: number; points: number; best: number; titles: string[];
-  history: RecordEntry[]; tutorial: boolean; published: {session:string;result:string}[];
+  history: RecordEntry[]; tutorial: boolean; guideSeen: boolean; published: {session:string;result:string}[];
 }
 type ProfileStore = Profile & {
   rename: (value: string) => void; configure: (value: Partial<Settings>) => void;
-  saveGame: (entry: RecordEntry) => void; learn: () => void; clear: () => void; publish: (session: string,result: string) => void
+  saveGame: (entry: RecordEntry) => void; finishGuide: (completed: boolean) => void; clear: () => void; publish: (session: string,result: string) => void
 }
 const key = 'op2027.profile.v1'
 const defaults: Profile = {
   name:'', settings:{master:.65,music:.55,effects:.7,muted:false,motion:true},
-  games:0, points:0, best:0, titles:[], history:[], tutorial:false, published:[],
+  games:0, points:0, best:0, titles:[], history:[], tutorial:false, guideSeen:false, published:[],
 }
 const unit = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
 const natural = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0
@@ -39,6 +39,7 @@ function load(): Profile {
       published: Array.isArray(state.published) ? state.published.flatMap(item => typeof item === 'string'
         ? [{session:'',result:item}] : typeof item?.session === 'string' && typeof item.result === 'string' ? [item] : []).slice(0,100) : [],
       tutorial: state.tutorial === true,
+      guideSeen: state.guideSeen === true,
     }
   } catch {
     return defaults
@@ -53,13 +54,13 @@ export const useProfile = create<ProfileStore>((set) => ({
     games:state.games+1, points:state.points+entry.points, best:Math.max(state.best,entry.points),
     titles:[...new Set([...state.titles,entry.title])], history:[entry,...state.history].slice(0,20),
   })),
-  learn: () => set({tutorial:true}),
+  finishGuide: completed => set(state=>({guideSeen:true,tutorial:state.tutorial||completed})),
   clear: () => set({games:0,points:0,best:0,titles:[],history:[],published:[]}),
   publish: (session,result) => set(state => ({published:[{session,result},...state.published.filter(saved => saved.result !== result)].slice(0,100)})),
 }))
 
-useProfile.subscribe(({name,settings,games,points,best,titles,history,tutorial,published}) => {
-  try { localStorage.setItem(key,JSON.stringify({name,settings,games,points,best,titles,history,tutorial,published})) }
+useProfile.subscribe(({name,settings,games,points,best,titles,history,tutorial,guideSeen,published}) => {
+  try { localStorage.setItem(key,JSON.stringify({name,settings,games,points,best,titles,history,tutorial,guideSeen,published})) }
   catch { /* The current browser session can continue with in-memory preferences. */ }
 })
 

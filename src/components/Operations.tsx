@@ -22,7 +22,7 @@ export function OperationButton({game,id,region,from,send}: {
   const cost = directiveCost(action)
   const wait = turnsFor((game.cooldown[id] ?? 0) - game.second)
   const insufficient = game.budget < operation.cash || game.magic < operation.magic || game.actionPoints < cost
-  return <button type="button" className="operation-button" disabled={wait > 0 || insufficient}
+  return <button type="button" className="operation-button" data-guide-target={id==='boost'?'boost':undefined} disabled={wait > 0 || insufficient}
     onClick={() => send(action)}>
     <span><strong>{operation.label}</strong><small>{operation.detail}</small></span>
     <span className={operation.magic ? 'operation-cost magic' : 'operation-cost'}>{wait > 0 ? 'Через '+wait+(wait===1?' ход':' хода') : costText(cost,operation.cash,operation.magic)}</span>
@@ -44,7 +44,7 @@ export function ElfControls({game,send}: {game:Game;send:(action:Directive) => b
       </select></label>
       <label>Работников<input type="number" min="1" max="25" value={count || ''} onChange={event=>setCount(Number(event.target.value))}/></label>
     </div>
-    <button type="button" className="secondary" disabled={!game.actionPoints || from===to || count < 1 || count > Math.min(25,game.elves[from])}
+    <button type="button" className="secondary" data-guide-target="elf-transfer" disabled={!game.actionPoints || from===to || count < 1 || count > Math.min(25,game.elves[from])}
       onClick={() => send({type:'elves',from,to,count})}>Перераспределить эльфов <small>1 действие</small></button>
     <OperationButton game={game} id="hire" send={send}/>
   </div>
@@ -60,7 +60,7 @@ export function Transfer({game,id,send}: {game:Game;id:RegionId;send:(action:Dir
     <h3><Compass size={16}/> Перевод экипажей</h3>
     <div className="transfer">
       <label>Откуда<select value={from} onChange={event=>setFrom(event.target.value as Location)}>{options(game)}</select></label>
-      <button type="button" className="secondary" disabled={!game.actionPoints || from===id || !crewAt(game,from).length}
+      <button type="button" className="secondary" data-guide-target="crew-transfer" disabled={!game.actionPoints || from===id || !crewAt(game,from).length}
         onClick={()=>send({type:'move',from,to:id})}>Перевести сюда <ArrowRight size={15}/></button>
     </div>
     <div className="transfer">

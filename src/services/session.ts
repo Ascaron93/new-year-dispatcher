@@ -1,15 +1,16 @@
 import { create } from 'zustand'
 import { RULES } from '../../supabase/functions/_shared/config.ts'
-import { act, createGame, raiseIncident } from '../../supabase/functions/_shared/engine.ts'
+import { act, createGame } from '../../supabase/functions/_shared/engine.ts'
 import { score } from '../../supabase/functions/_shared/scoring.ts'
 import type { Action, Game } from '../../supabase/functions/_shared/types.ts'
 import { useProfile } from './profile.ts'
 import { savePublication } from './ranking.ts'
 import type { RankedSession } from './ranking.ts'
 
-export type Mode = 'practice' | 'ranked' | 'tutorial'
+type Mode = 'practice' | 'ranked'
+type SessionOptions = {guide:boolean;ranked?:RankedSession}
 type Session = {
-  game: Game; mode: Mode; id: string; ranked?: RankedSession;
+  game: Game; mode: Mode; id: string; ranked?: RankedSession; guide: boolean;
 }
 
 const interruptedKey = 'op2027.active'
@@ -28,7 +29,7 @@ function markActive(value: boolean) {
 
 type SessionStore = {
   current: Session | null;
-  start: (mode: Mode, ranked?: RankedSession) => void;
+  start: (mode: Mode, options: SessionOptions) => void;
   directive: (action: Action) => string | null;
   stop: () => void;
 }
@@ -37,10 +38,11 @@ const uniqueId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)),val
 
 export const useSession = create<SessionStore>((set,get) => ({
   current:null,
-  start: (mode,ranked) => {
+  start: (mode,{guide,ranked}) => {
     const seed = ranked?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]
-    markActive(mode !== 'tutorial')
-    set({current:{game:createGame(seed),id:ranked?.id ?? uniqueId(),mode,ranked}})
+    if (!guide) useProfile.getState().finishGuide(false)
+    markActive(true)
+    set({current:{game:createGame(seed),id:ranked?.id ?? uniqueId(),mode,ranked,guide}})
   },
   directive: action => {
     const current = get().current
@@ -48,9 +50,7 @@ export const useSession = create<SessionStore>((set,get) => ({
     const {game} = current
     const error = act(game,action)
     if (error) return error
-    if (current.mode === 'tutorial' && action.type === 'endTurn' && game.second === RULES.turnMinutes)
-      raiseIncident(game,'storm','eu')
-    if (game.second === RULES.duration && current.mode !== 'tutorial') {
+    if (game.second === RULES.duration) {
       markActive(false)
       const result = score(game)
       useProfile.getState().saveGame({id:current.id,date:new Date().toISOString(),points:result.points,
