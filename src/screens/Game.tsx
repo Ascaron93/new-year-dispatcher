@@ -14,11 +14,12 @@ import { GameGuide } from '../components/GameGuide.tsx'
 import type { GuideStep } from '../components/GameGuide.tsx'
 import { Modal, SettingsFields, SoundButton } from '../components/ui.tsx'
 import { WorldMap } from '../components/Map.tsx'
+import { RadioDialog, RadioPortrait } from '../components/RadioDialog.tsx'
 import { number, pct } from '../format.ts'
 import { useSession } from '../services/session.ts'
 import { useProfile } from '../services/profile.ts'
 import { sound } from '../sound.ts'
-import { incidentVoice, radioLog, storyCopy } from '../story/communications.ts'
+import { incidentDispatch, radioLog, radioPages, storyCopy } from '../story/communications.ts'
 import type { Dispatch } from '../story/communications.ts'
 import { situation } from '../story/situation.ts'
 import { atmosphereRules, characters, departments, world } from '../story/world.config.ts'
@@ -50,7 +51,7 @@ function ResourcePanel({game,open}:{game:Game;open:(tool:Tool)=>void}) {
   </section>
 }
 
-function IncidentFeed({game,send}:{game:Game;send:(value:Directive)=>boolean}) {
+function IncidentFeed({game,send,read}:{game:Game;send:(value:Directive)=>boolean;read:(message:Dispatch)=>void}) {
   const [by,setBy] = useState('severity')
   const items = [...game.incidents].sort((a,b)=>by==='time' ? a.deadline-b.deadline : catalog[b.template].severity-catalog[a.template].severity || a.deadline-b.deadline)
   return <section className="panel incident-panel" id="incident-feed" tabIndex={-1} aria-label={world.inbox}>
@@ -60,13 +61,16 @@ function IncidentFeed({game,send}:{game:Game;send:(value:Directive)=>boolean}) {
       {!items.length && <div className="incident-empty"><span><Shield size={27}/></span><strong>Эфир чист</strong><p>Сигналы появятся здесь. Пока проверьте прогноз по регионам.</p></div>}
       {items.map(item=>{
         const event = catalog[item.template]
-        const voice=incidentVoice(game.seed,item)
-        const speaker=characters[voice?.speaker??'command']
+        const message=incidentDispatch(game,item)
+        const speaker=characters[message.speaker]
         return <motion.article layout="position" className={'incident-card severity-'+event.severity} key={item.id}>
           <div className="incident-meta"><span><i/>{severityName[event.severity]}</span><span><Clock3 size={12}/>{deadlineText(item.deadline-game.second)}</span></div>
           <h3 data-guide-target={'incident-'+item.id}>{event.title}</h3><p className="incident-place"><MapPin size={12}/>{event.scope==='region' ? regionName(item.region) : world.location}</p>
-          <p className="dispatch-author"><strong>{speaker.name}</strong><span>{speaker.role}</span><time>{gameTime(item.raised)}</time></p>
-          <p>{voice?.text??storyCopy(event.description)}</p><p className="expiry">Без решения · {consequences(event.expire)}</p>
+          <button type="button" className="dispatch-author" onClick={()=>read(message)} aria-label={'Открыть донесение · '+message.title}>
+            <span className="radio-avatar-mini"><RadioPortrait speaker={message.speaker}/></span>
+            <span><strong>{speaker.name}</strong><small>{speaker.role}</small></span><time>{gameTime(item.raised)}</time><ChevronRight size={14}/>
+          </button>
+          <p>{message.text}</p><p className="expiry">Без решения · {consequences(event.expire)}</p>
           <div className="incident-choices">{event.choices.map((choice,index)=><button type="button" key={choice.label}
             onClick={()=>send({type:'resolve',id:item.id,choice:index})} disabled={!game.actionPoints || game.budget<(choice.cash??0) || game.magic<(choice.magic??0)}>
             <span><strong>{storyCopy(choice.label)}</strong><small>{storyCopy(choice.detail)}</small></span>
@@ -78,22 +82,26 @@ function IncidentFeed({game,send}:{game:Game;send:(value:Directive)=>boolean}) {
   </section>
 }
 
-function Journal({game,dispatches}:{game:Game;dispatches:readonly Dispatch[]}) {
+function Journal({game,dispatches,read}:{game:Game;dispatches:readonly Dispatch[];read:(message:Dispatch)=>void}) {
   const [expanded,setExpanded] = useState(false)
   return <section className="panel journal">
     <header className="panel-heading"><div><span className="panel-emblem"><MessageSquareText size={18}/></span><div><h2>{world.journal}</h2><p>Радиопереговоры и распоряжения</p></div></div>
       <button type="button" className="icon-button compact" aria-expanded={expanded} aria-label={expanded?'Свернуть журнал':'Развернуть журнал'} onClick={()=>setExpanded(!expanded)}><ChevronDown size={17}/></button></header>
     <div className={'journal-log'+(expanded?' expanded':'')} tabIndex={0}>{radioLog(game,dispatches).slice(0,expanded?92:4).map(item=>{
       const speaker=characters[item.speaker]
-      return <div className={'journal-row '+item.tone} key={item.id}><time>{gameTime(item.second)}</time>
-        <span className="journal-author"><b>{speaker.name}</b><small>{speaker.role}</small></span>
-        <span>{item.tone==='critical'&&<span className="journal-critical-label">Критично · </span>}{item.text}</span></div>
+      return <button type="button" className={'journal-row '+item.tone} key={item.id} onClick={()=>read(item)}>
+        <time>{gameTime(item.second)}</time>
+        <span className="journal-author"><span className="radio-avatar-mini"><RadioPortrait speaker={item.speaker}/></span>
+          <span><b>{speaker.name}</b><small>{speaker.role}</small></span></span>
+        <span>{item.tone==='critical'&&<span className="journal-critical-label">Критично · </span>}{item.text}</span>
+      </button>
     })}</div>
   </section>
 }
 
-export function GameScreen({onHome,onRestart,motionEnabled,dispatches}: {
+export function GameScreen({onHome,onRestart,motionEnabled,dispatches,incoming,dismissIncoming}: {
   onHome:()=>void;onRestart:(guide:boolean)=>void;motionEnabled:boolean;dispatches:readonly Dispatch[]
+  incoming?:Dispatch;dismissIncoming:()=>void
 }) {
   const current = useSession(state=>state.current)!
   const {game,mode} = current
@@ -104,6 +112,8 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches}: {
   const [guide,setGuide] = useState<GuideStep|null>(current.guide?'actions':null)
   const [notice,setNotice] = useState('')
   const [lastDelivery,setLastDelivery] = useState<number|null>(null)
+  const [reading,setReading] = useState<Dispatch | null>(null)
+  const message=reading??incoming
   const total = progress(game)
   const {chapter,pressure}=situation(game)
   const turn = turnNumber(game)
@@ -179,8 +189,8 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches}: {
       <ResourcePanel game={game} open={value=>{setNotice('');setTool(value)}}/>
       <div className="map-column"><WorldMap game={game} selected={region ?? lastRegion} onSelect={select} animated={motionEnabled}/>
         <div className="compact-regions">{REGIONS.map(item=><button key={item.id} type="button" className="secondary" data-guide-target={item.id==='eu'?'europe':undefined} onClick={()=>select(item.id)}>{item.short}</button>)}</div>
-        <Journal game={game} dispatches={dispatches}/></div>
-      <IncidentFeed game={game} send={send}/>
+        <Journal game={game} dispatches={dispatches} read={setReading}/></div>
+      <IncidentFeed game={game} send={send} read={setReading}/>
     </div>
     {!region && !tool && !dialog && renderGuide()}
     {notice && !tool && !region && <div role="alert" className="toast error">{notice}</div>}
@@ -206,5 +216,7 @@ export function GameScreen({onHome,onRestart,motionEnabled,dispatches}: {
       {dialog==='settings'?<SettingsFields/>:<><p className="muted">Текущий результат не сохранится.</p><div className="button-row"><button type="button" className="secondary" onClick={()=>setDialog(null)}>Продолжить игру</button>
         <button type="button" className="primary" onClick={dialog==='leave'?onHome:()=>onRestart(guide!==null)}><CheckCircle2 size={16}/> {dialog==='leave'?'Выйти':'Перезапустить'}</button></div></>}
     </Modal>}
+    {message&&<RadioDialog key={message.id} speaker={message.speaker} second={message.second} title={message.title}
+      pages={radioPages(message.text)} close={reading?()=>setReading(null):dismissIncoming}/>}
   </main>
 }

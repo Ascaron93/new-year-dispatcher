@@ -4,6 +4,7 @@ import '@fontsource-variable/manrope'
 import '@fontsource-variable/golos-text'
 import './styles.css'
 import './story/story.css'
+import './story/radio.css'
 import { App } from './app.tsx'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

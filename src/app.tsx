@@ -14,9 +14,9 @@ import { playerName, useProfile } from './services/profile.ts'
 import { openSession } from './services/ranking.ts'
 import { interrupted, useSession } from './services/session.ts'
 import { enableAudio, musicFor, prepareMapMusic, setMusicSilence, sound } from './sound.ts'
-import { createRadio, observeRadio, storyCopy } from './story/communications.ts'
+import { createRadio, incidentDispatch, observeRadio, storyCopy } from './story/communications.ts'
 import type { Dispatch } from './story/communications.ts'
-import { radioText } from './story/communications.config.ts'
+import { radioLimits, radioText } from './story/communications.config.ts'
 import { finale, situation } from './story/situation.ts'
 import { blackout } from './story/world.config.ts'
 
@@ -35,6 +35,8 @@ export function App() {
   const heard = useRef({session:'',message:0,second:0})
   const radio = useRef<ReturnType<typeof createRadio>|null>(null)
   const [dispatches,setDispatches] = useState<readonly Dispatch[]>([])
+  const [incoming,setIncoming] = useState<readonly Dispatch[]>([])
+  const [endingRead,setEndingRead] = useState(false)
   useLayoutEffect(()=>{window.scrollTo(0,0)},[screen])
 
   const showReport = useCallback(()=>{
@@ -52,6 +54,8 @@ export function App() {
         heard.current = {session:current.id,message:current.game.log[0]?.id ?? 0,second:0}
         radio.current=createRadio(current.game)
         setDispatches([])
+        setIncoming([])
+        setEndingRead(false)
         musicFor('start')
         return
       }
@@ -61,13 +65,22 @@ export function App() {
       const afterRadio=observeRadio(beforeRadio,game,view)
       radio.current=afterRadio
       const hasDispatch=afterRadio.dispatches!==beforeRadio.dispatches
-      if (hasDispatch) setDispatches(afterRadio.dispatches)
       // The current and prior stores share the simulation. Compare observed outputs via snapshots.
       const old = heard.current
       const last = game.log[0]?.id ?? 0
       if (old.session === current.id) {
         const rows = game.log.filter(item=>item.id>old.message)
         const arrivals = game.incidents.filter(item=>item.id>old.message)
+        if (game.second<RULES.duration) {
+          const messages=arrivals.map(item=>incidentDispatch(game,item))
+          const authored=hasDispatch?afterRadio.dispatches[0]:undefined
+          if (authored&&!messages.some(item=>item.speaker===authored.speaker&&item.text===authored.text)) messages.push(authored)
+          if (messages.length) {
+            messages.sort((a,b)=>b.priority-a.priority||a.second-b.second)
+            setIncoming(queue=>[...queue,...messages])
+            setDispatches(history=>[...messages,...history].slice(0,radioLimits.history))
+          }
+        }
         if (arrivals.some(item=>catalog[item.template].severity===3)) sound('critical')
         else if (arrivals.length) sound('incident')
         else if (rows.some(item=>item.sender==='Геоцентр')) sound('delivery')
@@ -97,6 +110,10 @@ export function App() {
   function returnFromRanking() {
     if (rankingBack==='report' && game) showReport()
     else home()
+  }
+  function finishBlackout() {
+    setEndingRead(true)
+    showReport()
   }
   function openBriefing(ranked:boolean,guide:boolean) {
     setRequest({ranked,guide});setError('');setScreen('briefing')
@@ -133,9 +150,10 @@ export function App() {
     inGame?<GameScreen key={sessionId} onHome={home} onRestart={guide=>{
       window.scrollTo(0,0)
       useSession.getState().start('practice',{guide})
-    }} motionEnabled={animated} dispatches={dispatches}/>:
-    screen==='blackout' && game?<BlackoutScreen game={game} report={showReport} animated={animated}/>:
-    screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')} motionEnabled={animated}/>:
+    }} motionEnabled={animated} dispatches={dispatches} incoming={incoming[0]} dismissIncoming={()=>setIncoming(queue=>queue.slice(1))}/>:
+    screen==='blackout' && game?<BlackoutScreen game={game} report={finishBlackout} animated={animated}/>:
+    screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')} motionEnabled={animated}
+      showEnding={!endingRead} dismissEnding={()=>setEndingRead(true)}/>:
     screen==='ranking'?<RankingScreen back={returnFromRanking}/>:
     screen==='stats'?<StatsScreen back={home}/>:screen==='settings'?<SettingsScreen back={home}/>:<AboutScreen back={home}/>
 

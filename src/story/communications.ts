@@ -6,7 +6,7 @@ import type { RadioContext } from './communications.config.ts'
 import { situation } from './situation.ts'
 import type { Speaker } from './world.config.ts'
 
-export type Dispatch = {id:string;second:number;speaker:Speaker;text:string;tone:Message['tone'];priority:number}
+export type Dispatch = {id:string;second:number;speaker:Speaker;text:string;tone:Message['tone'];priority:number;title?:string}
 type RadioState = {
   engineId:number;actionCount:number;completed:Set<string>;lastAt:number;
   history:Record<string,number>;dispatches:Dispatch[];
@@ -21,6 +21,23 @@ export function incidentVoice(seed:number,item:Incident) {
   const voice=incidentVoices[item.template]
   if (!voice) return undefined
   return {speaker:voice.speaker,text:voice.lines[variant(seed,item.id)]}
+}
+
+export function incidentDispatch(game:Game,item:Incident):Dispatch {
+  const template=catalog[item.template]
+  const voice=incidentVoice(game.seed,item)
+  return {
+    id:'incident-'+item.id,second:item.raised,speaker:voice?.speaker??'command',
+    text:voice?.text??storyCopy(template.description),title:storyCopy(template.title),
+    tone:template.severity===3?'critical':template.severity?'warn':'good',
+    priority:70+template.severity*10,
+  }
+}
+
+const sentences = new Intl.Segmenter('ru',{granularity:'sentence'})
+
+export function radioPages(text:string) {
+  return Array.from(sentences.segment(text),part=>part.segment.trim()).filter(Boolean)
 }
 
 export function createRadio(game:Game):RadioState {

@@ -11,8 +11,9 @@ import { removePublication, sendResult } from '../services/ranking.ts'
 import { useSession } from '../services/session.ts'
 import { finale } from '../story/situation.ts'
 import { characters, world } from '../story/world.config.ts'
-import { storyCopy } from '../story/communications.ts'
+import { radioPages, storyCopy } from '../story/communications.ts'
 import { WorldMap } from '../components/Map.tsx'
+import { RadioDialog, RadioPortrait } from '../components/RadioDialog.tsx'
 
 function Graph({label,history,value,max,color}:{
   label:string;history:Sample[];value:'delivered'|'morale'|'budget';max:number;color:string
@@ -26,7 +27,9 @@ function Graph({label,history,value,max,color}:{
     </svg><div><time>{gameTime(0)}</time><time>21:00</time><time>00:00</time></div></figure>
 }
 
-export function ReportScreen({home,again,rankings,motionEnabled}:{home:()=>void;again:()=>void;rankings:()=>void;motionEnabled:boolean}) {
+export function ReportScreen({home,again,rankings,motionEnabled,showEnding,dismissEnding}:{
+  home:()=>void;again:()=>void;rankings:()=>void;motionEnabled:boolean;showEnding:boolean;dismissEnding:()=>void
+}) {
   const session = useSession(state=>state.current)!
   const {game,ranked} = session
   const result = score(game)
@@ -35,6 +38,7 @@ export function ReportScreen({home,again,rankings,motionEnabled}:{home:()=>void;
   const sent = profile.published.some(item=>item.session===ranked?.id)
   const [submitting,setSubmitting] = useState(false)
   const [confirm,setConfirm] = useState(false)
+  const [reading,setReading] = useState(false)
   const {ending,won}=finale(game)
   const speaker=characters[ending.speaker]
   const summary = world.title+'\n'+ending.title+' · '+number(result.points)+' баллов\nДоставка '+pct(result.rate,1)+' · Ошибки '+pct(result.errorRate,1)+'\n'+storyCopy(result.rank)+' · '+result.title
@@ -94,10 +98,10 @@ export function ReportScreen({home,again,rankings,motionEnabled}:{home:()=>void;
       <div><span className="report-state">{won?'ЦЕЛЬ ДОСТИГНУТА':'ИТОГ СМЕНЫ'}</span><h2>{ending.title}</h2><p><Medal size={17}/>{storyCopy(result.rank)} · {result.title}</p></div>
       <div className="points"><strong>{number(result.points)}</strong><span>БАЛЛОВ</span></div>
     </motion.section>
-    <section className="panel ending-transmission" aria-label="Обращение Санта-Клауса">
-      <p className="scene-speaker"><time>00:00</time>{speaker.name} <span>{speaker.role}</span></p>
-      <blockquote>{ending.quote}</blockquote><p>{ending.detail}</p>
-    </section>
+    <button type="button" className="panel ending-transmission" onClick={()=>setReading(true)}>
+      <span className="radio-avatar-mini"><RadioPortrait speaker={ending.speaker}/></span>
+      <span><strong>Обращение Санта-Клауса</strong><small>{speaker.role} · 00:00</small></span><ArrowRight size={17}/>
+    </button>
     <div className="button-row report-actions">
       {ranked && <button type="button" className="primary" disabled={sent||submitting} onClick={()=>setConfirm(true)}><Send size={16}/>{sent?'Опубликовано':submitting?'Отправляем…':'Опубликовать результат'}</button>}
       <button type="button" className="secondary" onClick={rankings}><Trophy size={16}/> Общий рейтинг</button>
@@ -124,5 +128,7 @@ export function ReportScreen({home,again,rankings,motionEnabled}:{home:()=>void;
     <button type="button" className="text-button" onClick={home}>В главное меню <ArrowRight size={16}/></button>
     {confirm&&<Modal title="Опубликовать результат?" close={()=>setConfirm(false)}><p>Результат и игровое имя появятся в общей таблице.</p>
       <div className="button-row"><button type="button" className="secondary" onClick={()=>setConfirm(false)}>Отмена</button><button type="button" className="primary" onClick={publish}>Опубликовать</button></div></Modal>}
+    {(showEnding||reading)&&<RadioDialog speaker={ending.speaker} second={RULES.duration}
+      pages={[...radioPages(ending.quote),ending.detail]} close={()=>{setReading(false);dismissEnding()}}/>}
   </main>
 }

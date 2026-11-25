@@ -1,0 +1,107 @@
+html:has(.radio-dialog[open]) {overflow:hidden}
+
+.radio-dialog {
+  position:fixed;
+  inset:auto 0 max(14px,env(safe-area-inset-bottom));
+  margin:0 auto;
+  width:min(1180px,calc(100% - 40px));
+  max-width:none;
+  max-height:calc(100dvh - 28px);
+  padding:1px;
+  border:0;
+  border-radius:24px;
+  color:var(--text);
+  background:linear-gradient(125deg,#365875,#78ddfa 42%,#3b6e92 77%,#50b8d6);
+  box-shadow:0 10px 42px #020811bb,0 0 24px #3bb9f231;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.radio-dialog::backdrop {background:#03091466;backdrop-filter:blur(1.5px)}
+.radio-card {
+  display:grid;
+  grid-template-columns:clamp(164px,23vw,256px) minmax(0,1fr);
+  grid-template-rows:auto 1fr auto;
+  column-gap:clamp(14px,2.4vw,30px);
+  row-gap:12px;
+  align-items:center;
+  padding:clamp(14px,2vw,23px);
+  border-radius:inherit;
+  background:
+    linear-gradient(180deg,#0c1c30 18%,#0c1c30f5 62%,#0b2239da),
+    url('../assets/north-base.png') center 68% / cover;
+}
+.radio-card>.radio-portrait {grid-column:1;grid-row:1/span 4;border-radius:14px;align-self:center}
+.radio-portrait {
+  display:block;
+  width:100%;
+  aspect-ratio:1;
+  background-color:#0d2136;
+  background-repeat:no-repeat;
+  border-radius:inherit;
+}
+.radio-portrait-symbol {
+  display:grid;
+  place-items:center;
+  background:radial-gradient(circle at 50% 40%,#244a65,#0a182a 72%);
+  box-shadow:inset 0 0 0 1px #3c6a86;
+  color:#8bdbf6;
+}
+.radio-portrait-symbol svg {width:45%;height:45%}
+.radio-heading,.radio-message,.radio-error,.radio-footer {grid-column:2}
+.radio-heading {display:flex;align-items:center;gap:clamp(9px,1.5vw,17px);padding:0 0 12px;border-bottom:1px solid #346080}
+.radio-badge {
+  display:grid;
+  flex:none;
+  place-items:center;
+  width:56px;
+  height:56px;
+  border-radius:14px;
+  background:#102c45;
+  color:#87e1fb;
+  box-shadow:inset 0 0 0 1px #356f94,inset 0 0 14px #3292bc4d;
+}
+.radio-badge svg {width:55%;height:55%}
+.radio-heading h2 {font-size:clamp(19px,3.1vw,37px);line-height:1.12;letter-spacing:-.025em;overflow-wrap:anywhere}
+.radio-heading p {color:#a2cee7;font-size:clamp(12px,1.6vw,20px);margin-top:4px;line-height:1.2}
+.radio-heading time {margin-left:auto;padding:4px 0 4px clamp(8px,1.8vw,22px);border-left:1px solid #316080;color:#93e2f7;font-size:clamp(14px,2vw,25px);font-variant-numeric:tabular-nums}
+.radio-message {align-self:start;min-height:3.2em;font-size:clamp(17px,2vw,26px);line-height:1.42;overflow-wrap:anywhere}
+.radio-subject {color:#9cd7ea;font-size:.62em;font-weight:700;margin-bottom:4px}
+.radio-footer {display:flex;flex-wrap:wrap;align-items:center;gap:8px 13px;min-width:0}
+.radio-footer>.text-button {color:#b6d4e5;font-size:12px}
+.radio-page {margin-left:auto;color:#95b4cb;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.radio-next {justify-content:center;min-width:126px;min-height:44px;margin-left:auto;border-radius:10px;box-shadow:0 0 19px #57c5ec45;font-size:16px}
+.radio-page+.radio-next {margin-left:0}
+.radio-avatar-mini {display:block;flex:none;width:30px;border-radius:6px}
+.dispatch-author {width:100%;display:flex;align-items:center;gap:7px;padding:4px;border:0;border-radius:5px;background:none;text-align:left}
+.dispatch-author .radio-avatar-mini {width:34px}
+.dispatch-author strong {color:#d1e7f5}
+.dispatch-author small,.journal-author small {display:block;color:#9bb3ca;font-size:9px}
+.dispatch-author time {margin-left:auto;color:var(--gold);font-size:10px;font-variant-numeric:tabular-nums}
+.dispatch-author:hover,.journal-row:hover {background:#192f46}
+.journal-row {width:100%;border:0;border-bottom:1px solid #24364a;background:none;text-align:left}
+.journal-author {display:flex;gap:6px;align-items:flex-start}
+.journal-author b {display:block}
+.journal-critical-label {color:var(--gold)!important;font-weight:700}
+.ending-transmission {display:flex;width:100%;align-items:center;gap:10px;padding:10px 13px;margin-bottom:13px;text-align:left}
+.ending-transmission .radio-avatar-mini {width:40px}
+.ending-transmission small {display:block;color:#a8c0d4;margin-top:3px}
+.ending-transmission>svg {margin-left:auto;color:var(--cyan)}
+
+@media (max-width:620px) {
+  .radio-dialog {width:calc(100% - 20px);border-radius:17px;inset-block-end:max(8px,env(safe-area-inset-bottom));max-height:calc(100dvh - 18px)}
+  .radio-card {grid-template-columns:68px minmax(0,1fr);padding:12px;gap:9px 11px}
+  .radio-card>.radio-portrait {grid-row:1;border-radius:8px}
+  .radio-heading {gap:7px;padding-bottom:0;border:0}
+  .radio-badge {display:none}
+  .radio-heading time {font-size:13px}
+  .radio-message,.radio-error,.radio-footer {grid-column:1/-1}
+  .radio-message {border-top:1px solid #346080;padding-top:10px;font-size:17px}
+  .radio-next {min-width:104px;font-size:14px}
+  .journal-author .radio-avatar-mini {display:none}
+}
+@media (max-height:480px) and (min-width:621px) {
+  .radio-card {grid-template-columns:clamp(90px,31dvh,164px) minmax(0,1fr)}
+  .radio-heading h2 {font-size:22px}
+  .radio-badge {width:38px;height:38px}
+  .radio-message {font-size:18px}
+}
