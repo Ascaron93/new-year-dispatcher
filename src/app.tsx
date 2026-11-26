@@ -13,7 +13,7 @@ import { BlackoutScreen } from './screens/StoryScenes.tsx'
 import { playerName, useProfile } from './services/profile.ts'
 import { openSession, rankingEnabled } from './services/ranking.ts'
 import { interrupted, useSession } from './services/session.ts'
-import { enableAudio, musicFor, prepareMapMusic, setMusicSilence, sound } from './sound.ts'
+import { audioNeedsActivation, enableAudio, musicFor, prepareMapMusic, setMusicSilence, sound } from './sound.ts'
 import { createRadio, incidentDispatch, observeRadio } from './story/communications.ts'
 import type { Dispatch } from './story/communications.ts'
 import { radioLimits, radioText } from './story/communications.config.ts'
@@ -26,7 +26,6 @@ export function App() {
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState(interrupted?radioText.interruption:'')
   const [audioError,setAudioError] = useState(false)
-  const audioAttempted = useRef(false)
   const prefersReducedMotion = useReducedMotion()
   const animated = useProfile(state=>state.settings.motion) && !prefersReducedMotion
   const sessionId = useSession(state=>state.current?.id)
@@ -154,10 +153,10 @@ export function App() {
   return <MotionConfig reducedMotion={animated?'user':'always'}>
     <div className={'app'+(animated?'':' no-animation')}
       onClickCapture={event=>{
-        if(!audioAttempted.current){audioAttempted.current=true;unlockAudio(true)}
+        if(event.isTrusted && audioNeedsActivation()) unlockAudio(true)
         else if ((event.target as Element).closest('button:not([data-guide-target="end-turn"])')) sound('click')
       }}
-      onKeyDownCapture={event=>{if(!audioAttempted.current && ['Enter',' '].includes(event.key)){audioAttempted.current=true;unlockAudio()}}}>
+      onKeyDownCapture={event=>{if(event.isTrusted && !event.repeat && audioNeedsActivation()) unlockAudio()}}>
       {!inGame&&<header className="app-header"><div><Brand home={()=>{if(!busy)home()}}/>
         <div className="app-status"><span className={screen==='blackout'?'signal-weak':undefined}><Radio size={15}/>{screen==='blackout'?blackout.signal:'СВЯЗЬ УСТАНОВЛЕНА'}</span><SoundButton/></div>
       </div></header>}

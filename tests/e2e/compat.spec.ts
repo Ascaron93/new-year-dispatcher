@@ -22,3 +22,43 @@ test('меню и диспетчерская при 1280 × 720',async({page},te
   await page.getByRole('button',{name:'Закрыть'}).click()
   expect(errors).toEqual([])
 })
+
+test('музыка запускается после временной блокировки без переключения звука',async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem('op2027.profile.v1',JSON.stringify({settings:{effects:0}}))
+    let output:AnalyserNode|undefined
+    const context=(window.AudioContext??(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext)?.prototype
+    if (!context) return
+    const createCompressor=context.createDynamicsCompressor
+    context.createDynamicsCompressor=function() {
+      const compressor=createCompressor.call(this)
+      output=this.createAnalyser()
+      compressor.connect(output)
+      return compressor
+    }
+    const play=HTMLMediaElement.prototype.play
+    let playing=false
+    let attempts=0
+    HTMLMediaElement.prototype.play=function() {
+      if (this.src.includes('global-map-christmas')) {
+        if (++attempts===1) return Promise.reject(new DOMException('Playback requires another gesture','NotAllowedError'))
+        this.addEventListener('playing',()=>{playing=true},{once:true})
+      }
+      return play.call(this)
+    }
+    Object.assign(window,{menuPlayback:()=>{
+      const samples=new Float32Array(output?.fftSize??0)
+      output?.getFloatTimeDomainData(samples)
+      return {attempts,audible:playing && samples.some(value=>Math.abs(value)>.0005)}
+    }})
+  })
+  const menuPlayback=()=>page.evaluate(()=>(window as Window&{menuPlayback:()=>{attempts:number;audible:boolean}}).menuPlayback())
+
+  await page.goto('/')
+  const supportsAudio=await page.evaluate(()=>Boolean(window.AudioContext||(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext))
+  test.skip(!supportsAudio,'В этой сборке браузера нет Web Audio')
+  await page.getByLabel('Игровое имя').click()
+  await expect.poll(async()=>(await menuPlayback()).attempts).toBe(1)
+  await page.getByRole('button',{name:'Об игре'}).click()
+  await expect.poll(menuPlayback).toEqual({attempts:2,audible:true})
+})

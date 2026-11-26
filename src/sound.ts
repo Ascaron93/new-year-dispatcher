@@ -48,6 +48,11 @@ export function setMusicSilence(silent:boolean) {
   volumes()
 }
 
+export function audioNeedsActivation() {
+  const cue = recordingFor(desired)
+  return context?.state !== 'running' || (!failedRecordings.has(cue) && players[cue]?.audio.paused !== false)
+}
+
 export async function enableAudio() {
   try {
     if (!context) {
@@ -64,7 +69,7 @@ export async function enableAudio() {
     const resume = context.state !== 'running' ? context.resume() : undefined
     // Both playback APIs need to be started in the user's activation handler.
     const recording = recordingFor(desired)
-    if (recording) playRecording(recording)
+    if (players[recording]?.audio.paused !== false) playRecording(recording)
     await resume
     if (interval === undefined) interval = window.setInterval(schedule,90)
     schedule()
@@ -153,7 +158,9 @@ function playRecording(cue:RecordingCue,level:number=recordings[cue].level) {
   if ((cue==='victory' || cue==='defeat') && audio.currentTime>0) audio.currentTime = 0
   gain.gain.setTargetAtTime(level,context.currentTime,.26)
   void audio.play().catch(error=>{
-    if (recordingFor(desired)===cue && !(error instanceof DOMException && error.name==='AbortError')) recordingFailed(cue)
+    // A browser gesture may unblock playback on the next interaction.
+    if (error instanceof DOMException && (error.name==='AbortError' || error.name==='NotAllowedError')) return
+    if (recordingFor(desired)===cue) recordingFailed(cue)
   })
 }
 
