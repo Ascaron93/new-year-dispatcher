@@ -7,5 +7,7 @@ import './story/story.css'
 import './story/radio.css'
 import './story/guide.css'
 import { App } from './app.tsx'
+import { autoplayMusic } from './sound.ts'
 
+autoplayMusic()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

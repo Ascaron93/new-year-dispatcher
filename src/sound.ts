@@ -53,6 +53,11 @@ export function audioNeedsActivation() {
   return context?.state !== 'running' || (!failedRecordings.has(cue) && players[cue]?.audio.paused !== false)
 }
 
+export function autoplayMusic() {
+  const {settings} = useProfile.getState()
+  if (!settings.muted && settings.master > 0 && settings.music > 0) void enableAudio()
+}
+
 export async function enableAudio() {
   try {
     if (!context) {

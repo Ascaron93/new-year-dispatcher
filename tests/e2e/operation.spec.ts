@@ -342,8 +342,7 @@ test('музыка следует за экраном и продолжаетс�
   test.slow()
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.addInitScript(()=>{
-    const audio=window as Window&{testNotes?:number;testRecordings?:{element:HTMLMediaElement;gain:AudioParam}[]}
-    audio.testNotes=0
+    const audio=window as Window&{testRecordings?:{element:HTMLMediaElement;gain:AudioParam}[]}
     audio.testRecordings=[]
     const mediaElements=new WeakMap<AudioNode,HTMLMediaElement>()
     const mediaSource=AudioContext.prototype.createMediaElementSource
@@ -358,13 +357,7 @@ test('музыка следует за экраном и продолжаетс�
       if(element && destination instanceof GainNode) audio.testRecordings?.push({element,gain:destination.gain})
       return Reflect.apply(connect,this,[destination,...indices])
     }
-    const start=OscillatorNode.prototype.start
-    OscillatorNode.prototype.start=function(when?:number) {
-      audio.testNotes=(audio.testNotes??0)+1
-      return start.call(this,when)
-    }
   })
-  const notes=()=>page.evaluate(()=>(window as Window&{testNotes?:number}).testNotes??0)
   const recording=(name:string)=>page.evaluate(name=>{
     const audio=window as Window&{testRecordings?:{element:HTMLMediaElement;gain:AudioParam}[]}
     const player=audio.testRecordings?.find(({element})=>element.src.includes(name))
@@ -375,8 +368,6 @@ test('музыка следует за экраном и продолжаетс�
   const victory=()=>recording('sleigh-bells-and-fireflies')
   const defeat=()=>recording('the-final-bell')
   await page.goto('/')
-  expect(await notes()).toBe(0)
-  expect(await menu()).toBeUndefined()
   await page.getByLabel('Игровое имя').click()
   await expect.poll(menu).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await menu())?.time??0).toBeGreaterThan(0)

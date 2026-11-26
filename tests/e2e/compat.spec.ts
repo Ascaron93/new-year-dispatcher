@@ -41,7 +41,7 @@ test('музыка запускается после временной блок
     let attempts=0
     HTMLMediaElement.prototype.play=function() {
       if (this.src.includes('global-map-christmas')) {
-        if (++attempts===1) return Promise.reject(new DOMException('Playback requires another gesture','NotAllowedError'))
+        if (++attempts<=2) return Promise.reject(new DOMException('Playback requires another gesture','NotAllowedError'))
         this.addEventListener('playing',()=>{playing=true},{once:true})
       }
       return play.call(this)
@@ -57,8 +57,9 @@ test('музыка запускается после временной блок
   await page.goto('/')
   const supportsAudio=await page.evaluate(()=>Boolean(window.AudioContext||(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext))
   test.skip(!supportsAudio,'В этой сборке браузера нет Web Audio')
+  await expect.poll(menuPlayback).toEqual({attempts:1,audible:false})
   await page.getByLabel('Игровое имя').click()
-  await expect.poll(async()=>(await menuPlayback()).attempts).toBe(1)
+  await expect.poll(menuPlayback).toEqual({attempts:2,audible:false})
   await page.getByRole('button',{name:'Об игре'}).click()
-  await expect.poll(menuPlayback).toEqual({attempts:2,audible:true})
+  await expect.poll(menuPlayback).toEqual({attempts:3,audible:true})
 })
