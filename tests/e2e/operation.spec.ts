@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { RULES, TOTAL_TURNS } from '../../supabase/functions/_shared/config.ts'
-import { beginShift, finishGuideFixture, introduction, pages, readRadio } from './helpers.ts'
+import { beginShift, finishGuideFixture, introduction, launchGame, openMenu, pages, readRadio } from './helpers.ts'
 
 const endTurn = (page:Page) => page.getByRole('button',{name:'Завершить ход',exact:true})
 
@@ -15,7 +15,7 @@ async function finish(page:Page,remaining = TOTAL_TURNS) {
 
 test('полноэкранное меню занимает всю высоту и возвращается к прежнему размеру',async({page},testInfo)=>{
   await page.setViewportSize({width:1707,height:1067})
-  await page.goto('/')
+  await openMenu(page)
   const hero=page.locator('.hero')
   const original=await hero.evaluate(element=>element.clientHeight)
   await page.getByRole('button',{name:'На весь экран',exact:true}).click()
@@ -29,7 +29,7 @@ test('полноэкранное меню занимает всю высоту �
 })
 
 test('игра открывается сразу и показывает вступление, Санта-Клауса и Гринча',async({page},testInfo)=>{
-  await page.goto('/')
+  await openMenu(page)
   await expect(page.getByRole('heading',{name:'Новогодний диспетчер',exact:true})).toBeVisible()
   await expect(page.getByRole('button',{name:'На весь экран'})).toBeVisible()
   await expect(page.getByRole('button',{name:'В рейтинг',exact:true})).toHaveCount(0)
@@ -99,7 +99,7 @@ test('донесение появляется внизу, смена ждёт п
   const currentClip=()=>page.evaluate(()=>(window as Window&{
     turnClip?:{start:number;offset:number;length:number;ended:boolean;gainPoints:{value:number;time:number}[]}
   }).turnClip)
-  await page.goto('/')
+  await openMenu(page)
   await beginShift(page)
   await expect(page.locator('.end-turn .turn-clock-dust')).toHaveCount(0)
   await endTurn(page).click()
@@ -140,7 +140,7 @@ test('донесение появляется внизу, смена ждёт п
 
 test('в очереди оперативных донесений «Закрыть» появляется только у последнего',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.goto('/')
+  await openMenu(page)
   await beginShift(page)
   await page.evaluate(async ({sessionModule,engineModule})=>{
     const {useSession}=await import(sessionModule)
@@ -163,7 +163,7 @@ test('в очереди оперативных донесений «Закрыт
 })
 
 test('при катастрофе звучит последняя реплика, затем открывается итоговый доклад',async({page},testInfo)=>{
-  await page.goto('/')
+  await openMenu(page)
   await page.clock.install()
   await beginShift(page)
   await page.evaluate(async ({moduleUrl,lastTurn})=>{
@@ -187,7 +187,7 @@ test('при катастрофе звучит последняя реплика
 })
 
 async function completeGuide(page:Page,fixture:{mobile?:boolean;screenshot?:boolean}={}) {
-  await page.goto('/')
+  await openMenu(page)
   await introduction(page)
   const radio=page.locator('.radio-dialog')
   const close=()=>radio.getByRole('button',{name:'Закрыть',exact:true}).click()
@@ -249,7 +249,7 @@ test('весь инструктаж доступен на узком экран�
 
 test('время ждёт игрока, лимит действий обновляется, смена без базы завершается отчётом',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.goto('/')
+  await openMenu(page)
   await page.clock.install()
   await page.route('**/functions/v1/operation',route=>route.abort())
   await beginShift(page)
@@ -293,7 +293,7 @@ test('время ждёт игрока, лимит действий обновл
 test('рейтинговая смена, явная публикация и повторная загрузка таблицы',async({page,browser})=>{
   test.slow()
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.goto('/')
+  await openMenu(page)
   await page.getByLabel('Игровое имя').fill('Снежный дозор')
   const started=page.waitForResponse(res=>res.url().endsWith('/functions/v1/operation')&&res.request().postDataJSON().kind==='start')
   await beginShift(page)
@@ -313,7 +313,7 @@ test('рейтинговая смена, явная публикация и по
   const second=await browser.newContext()
   try {
     const other=await second.newPage()
-    await other.goto('http://127.0.0.1:4175')
+    await openMenu(other,'http://127.0.0.1:4175')
     await other.getByRole('button',{name:/Рейтинг игроков/}).click()
     await expect(other.getByText('Снежный дозор')).toBeVisible()
     await expect(other.getByText('Вы',{exact:true})).toHaveCount(0)
@@ -322,11 +322,12 @@ test('рейтинговая смена, явная публикация и по
 
 test('сбой сети, повреждённое хранилище, звук и обнаружение перезагрузки',async({page})=>{
   await page.addInitScript(()=>{if(!sessionStorage.getItem('test-seeded')){localStorage.setItem('op2027.profile.v1','{');sessionStorage.setItem('test-seeded','1')}})
-  await page.goto('/')
+  await openMenu(page)
   await page.getByRole('button',{name:/Настройки/}).click()
   await expect(page.getByRole('heading',{name:'Настройки'})).toBeVisible()
   await page.getByRole('checkbox',{name:'Отключить звук'}).check()
   await page.reload()
+  await launchGame(page)
   await expect(page.getByRole('button',{name:'Включить звук'})).toBeVisible()
   await page.route('**/functions/v1/operation',route=>route.abort())
   await page.getByRole('button',{name:/Рейтинг игроков/}).click()
@@ -334,6 +335,7 @@ test('сбой сети, повреждённое хранилище, звук �
   await page.getByRole('button',{name:'Назад'}).click()
   await beginShift(page)
   await page.reload()
+  await launchGame(page)
   await expect(page.getByRole('alert')).toContainText('смена прервана перезагрузкой')
   await expect(page.getByRole('button',{name:'Начать смену'})).toBeEnabled()
 })
@@ -368,7 +370,9 @@ test('музыка следует за экраном и продолжаетс�
   const victory=()=>recording('sleigh-bells-and-fireflies')
   const defeat=()=>recording('the-final-bell')
   await page.goto('/')
-  await page.getByLabel('Игровое имя').click()
+  await expect(page.getByRole('dialog',{name:'Запуск игры'})).toBeVisible()
+  expect(await menu()).toBeUndefined()
+  await launchGame(page)
   await expect.poll(menu).toEqual(expect.objectContaining({paused:false,loop:true}))
   await expect.poll(async()=>(await menu())?.time??0).toBeGreaterThan(0)
   for(const title of ['Настройки','Рейтинг игроков','Личная статистика','Об игре']) {

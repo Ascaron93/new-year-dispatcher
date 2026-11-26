@@ -1,5 +1,14 @@
 import type { Locator, Page } from '@playwright/test'
 
+export async function launchGame(page:Page) {
+  await page.getByRole('dialog',{name:'Запуск игры'}).getByRole('button',{name:'Запустить',exact:true}).click()
+}
+
+export async function openMenu(page:Page,url='/') {
+  await page.goto(url)
+  await launchGame(page)
+}
+
 export async function beginShift(page:Page) {
   await introduction(page)
   await finishGuideFixture(page)

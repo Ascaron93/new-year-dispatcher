@@ -33,12 +33,18 @@ let previousEffect = 0
 let musicSilence = false
 let turnClockLoading: Promise<AudioBuffer|undefined> | undefined
 
-function volumes() {
+function volumes(immediate=false) {
   if (!context || !master || !music || !fx) return
   const {settings} = useProfile.getState()
-  master.gain.setTargetAtTime(settings.muted ? 0 : settings.master,context.currentTime,.07)
-  music.gain.setTargetAtTime(musicSilence?0:settings.music,context.currentTime,.08)
-  fx.gain.setTargetAtTime(settings.effects,context.currentTime,.06)
+  const levels = [
+    [master.gain,settings.muted?0:settings.master,.07],
+    [music.gain,musicSilence?0:settings.music,.08],
+    [fx.gain,settings.effects,.06],
+  ] as const
+  for (const [gain,value,fade] of levels) {
+    if (immediate) gain.value=value
+    else gain.setTargetAtTime(value,context.currentTime,fade)
+  }
 }
 useProfile.subscribe((state,prev) => {if (state.settings !== prev.settings) volumes()})
 
@@ -53,11 +59,6 @@ export function audioNeedsActivation() {
   return context?.state !== 'running' || (!failedRecordings.has(cue) && players[cue]?.audio.paused !== false)
 }
 
-export function autoplayMusic() {
-  const {settings} = useProfile.getState()
-  if (!settings.muted && settings.master > 0 && settings.music > 0) void enableAudio()
-}
-
 export async function enableAudio() {
   try {
     if (!context) {
@@ -69,7 +70,7 @@ export async function enableAudio() {
       fx = context.createGain()
       const limiter = context.createDynamicsCompressor()
       music.connect(master);fx.connect(master);master.connect(limiter);limiter.connect(context.destination)
-      volumes()
+      volumes(true)
     }
     const resume = context.state !== 'running' ? context.resume() : undefined
     // Both playback APIs need to be started in the user's activation handler.

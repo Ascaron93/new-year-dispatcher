@@ -70,6 +70,10 @@ input::placeholder {color:#8298ae}
 .form-note.error,.toast.error {background:#382334;border-color:#754455;color:#ffc2cb}
 .button-row {display:flex;gap:9px;flex-wrap:wrap}
 .audio-warning {display:flex;gap:8px;align-items:center;padding:8px 24px;background:#263858;color:#edf7ff}
+html:has(.launch-dialog[open]) {overflow:hidden}
+.launch-dialog {margin:auto;padding:20px;overflow:visible;border:0;background:transparent}
+.launch-dialog::backdrop {background:#030b1666;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.launch-button {min-width:clamp(164px,55vw,218px);min-height:58px;padding:14px 26px;border-radius:12px;font-size:19px;box-shadow:0 6px 32px #75d7ee59}
 .menu {width:min(1380px,100% - 72px);margin:auto;padding:28px 0 18px}
 .hero {isolation:isolate;position:relative;min-height:485px;border:1px solid #31506a;border-radius:18px;overflow:hidden;display:flex;justify-content:space-between;gap:30px;padding:52px 48px 38px;align-items:center;background:#0a2034;box-shadow:0 15px 70px #04091492}
 .hero-photo,.hero-photo::after,.snow {position:absolute;inset:0;z-index:-1;pointer-events:none}

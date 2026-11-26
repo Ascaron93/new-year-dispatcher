@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { finishGuideFixture, introduction, pages } from './helpers.ts'
+import { finishGuideFixture, introduction, openMenu, pages } from './helpers.ts'
 
 test('игра на экране шириной 393 пикселя без горизонтальной прокрутки',async({page},testInfo)=>{
   await page.setViewportSize({width:393,height:851})
-  await page.goto('/')
+  await openMenu(page)
   await expect(page.getByRole('heading',{name:/Новогодний диспетчер/})).toBeVisible()
   if(process.env.QA_SCREENSHOTS&&testInfo.project.name==='mobile') await page.screenshot({path:'.tools/mobile.png',animations:'disabled',fullPage:true})
   await introduction(page)

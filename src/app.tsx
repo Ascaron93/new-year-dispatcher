@@ -1,4 +1,4 @@
-import { Radio, Snowflake } from 'lucide-react'
+import { Play, Radio, Snowflake } from 'lucide-react'
 import { MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RULES } from '../supabase/functions/_shared/config.ts'
@@ -21,6 +21,8 @@ import { finale, situation } from './story/situation.ts'
 import { blackout } from './story/world.config.ts'
 
 export function App() {
+  const [launched,setLaunched] = useState(false)
+  const launchDialog = useRef<HTMLDialogElement>(null)
   const [screen,setScreen] = useState<Screen>('menu')
   const [rankingBack,setRankingBack] = useState<'menu'|'report'>('menu')
   const [busy,setBusy] = useState(false)
@@ -36,6 +38,12 @@ export function App() {
   const [incoming,setIncoming] = useState<readonly Dispatch[]>([])
   const [endingRead,setEndingRead] = useState(false)
   useLayoutEffect(()=>{window.scrollTo(0,0)},[screen])
+  useLayoutEffect(()=>{
+    const dialog = launchDialog.current
+    if (!dialog) return
+    dialog.showModal()
+    return ()=>dialog.close()
+  },[launched])
 
   const showReport = useCallback(()=>{
     const current=useSession.getState().current
@@ -140,6 +148,11 @@ export function App() {
     })
   }
 
+  function launch() {
+    unlockAudio()
+    setLaunched(true)
+  }
+
   const inGame = screen==='game'
   const openPage = screen==='menu'?<Menu navigate={navigate} start={()=>void start()} busy={busy} error={error}/>:
     inGame?<GameScreen key={sessionId} onHome={home} onRestart={()=>void start()}
@@ -153,10 +166,11 @@ export function App() {
   return <MotionConfig reducedMotion={animated?'user':'always'}>
     <div className={'app'+(animated?'':' no-animation')}
       onClickCapture={event=>{
+        if (!launched) return
         if(event.isTrusted && audioNeedsActivation()) unlockAudio(true)
         else if ((event.target as Element).closest('button:not([data-guide-target="end-turn"])')) sound('click')
       }}
-      onKeyDownCapture={event=>{if(event.isTrusted && !event.repeat && audioNeedsActivation()) unlockAudio()}}>
+      onKeyDownCapture={event=>{if(launched && event.isTrusted && !event.repeat && audioNeedsActivation()) unlockAudio()}}>
       {!inGame&&<header className="app-header"><div><Brand home={()=>{if(!busy)home()}}/>
         <div className="app-status"><span className={screen==='blackout'?'signal-weak':undefined}><Radio size={15}/>{screen==='blackout'?blackout.signal:'СВЯЗЬ УСТАНОВЛЕНА'}</span><SoundButton/></div>
       </div></header>}
@@ -164,6 +178,9 @@ export function App() {
       <motion.div key={screen} data-screen={screen} initial={animated?{opacity:0,y:5}:false} animate={{opacity:1,y:0}} transition={{duration:.23}}>
         {openPage}
       </motion.div>
+      {!launched&&<dialog ref={launchDialog} className="launch-dialog" aria-label="Запуск игры" onCancel={event=>event.preventDefault()}>
+        <button type="button" className="primary launch-button" onClick={launch}><Play size={20} aria-hidden="true"/> Запустить</button>
+      </dialog>}
     </div>
   </MotionConfig>
 }
