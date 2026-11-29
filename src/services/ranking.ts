@@ -1,10 +1,9 @@
 import { RULES } from '../../supabase/functions/_shared/config.ts'
-import type { LoggedAction } from '../../supabase/functions/_shared/types.ts'
+import type { TurnOrder } from '../../supabase/functions/_shared/types.ts'
 
-export type RankedSession = { id: string; token: string; seed: number; version: string; startedAt: number; expiresAt: number }
+export type RankedSession = { id: string; token: string; version: string; startedAt: number; expiresAt: number }
 export type RankingEntry = {
-  id: string; player_name: string; score: number; delivery_rate: number; correct_rate: number; error_rate: number;
-  manager_title: string; created_at: string; place: number;
+  id: string; player_name: string; happiness: number; created_at: string; place: number;
 }
 export type Ranking = { entries: RankingEntry[]; total: number }
 
@@ -28,14 +27,14 @@ async function request<T>(body: object, signal?: AbortSignal): Promise<T> {
   return result
 }
 
-export const openSession = (name: string) => request<RankedSession>({kind:'start',name},AbortSignal.timeout(4000))
-export const sendResult = (session: RankedSession, actions: LoggedAction[]) =>
-  request<{id: string}>({kind:'submit',session:session.id,token:session.token,version:session.version,actions})
-export const readRanking = (search: string, best: boolean, order: string, signal: AbortSignal) =>
-  request<Ranking>({kind:'list',search,best,order},signal)
+export const openSession = (name: string) => request<RankedSession>({kind:'start',name,version:RULES.version},AbortSignal.timeout(4000))
+export const sendResult = (session: RankedSession, orders: TurnOrder[]) =>
+  request<{id: string}>({kind:'submit',session:session.id,token:session.token,version:session.version,orders})
+export const readRanking = (search: string, signal: AbortSignal) =>
+  request<Ranking>({kind:'list',search,version:RULES.version},signal)
 
-type Publication = { session: RankedSession; actions: LoggedAction[] }
-const pendingKey = 'op2027.publication.v1'
+type Publication = { session: RankedSession; orders: TurnOrder[] }
+const pendingKey = 'op2027.happiness.publication.' + RULES.version
 let fallback: Publication[] = []
 function setPublications(values: Publication[]) {
   fallback = values
@@ -51,7 +50,7 @@ export function loadPublications(): Publication[] {
     values = Array.isArray(stored) ? stored : [stored]
   } catch { /* Use the in-memory publication queue if browser storage is unavailable. */ }
   return values.filter(value => value?.session?.version === RULES.version && typeof value.session.id === 'string' && Number.isFinite(value.session.startedAt) &&
-    Math.abs(value.session.startedAt) <= 8.64e15 && value.session.expiresAt > Date.now() && Array.isArray(value.actions))
+    Math.abs(value.session.startedAt) <= 8.64e15 && value.session.expiresAt > Date.now() && Array.isArray(value.orders))
 }
 export const savePublication = (value: Publication) =>
   setPublications([value,...loadPublications().filter(item=>item.session.id!==value.session.id)].slice(0,20))

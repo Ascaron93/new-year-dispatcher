@@ -6,7 +6,7 @@ import { rankingEnabled } from '../services/ranking.ts'
 import { world } from '../story/world.config.ts'
 import { MenuSnow } from '../components/MenuSnow.tsx'
 
-export type Screen = 'menu' | 'game' | 'settings' | 'blackout' | 'report' | 'ranking' | 'stats' | 'about'
+export type Screen = 'menu' | 'game' | 'settings' | 'report' | 'ranking' | 'stats' | 'about'
 
 export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => void;start:() => void;busy:boolean;error:string}) {
   const name = useProfile(state => state.name)
@@ -41,7 +41,7 @@ export function Menu({navigate,start,busy,error}: {navigate:(value:Screen) => vo
       <div className="hero-content">
         <div className="hero-kicker"><i/> 1 ЯНВАРЯ 2027 <span>·</span> СЕВЕРНЫЙ КОНТУР</div>
         <h1>Новогодний<br/>диспетчер</h1>
-        <p>Северный полюс передаёт вам командование. Доставьте подарки к шести утра, когда дети проснутся и пойдут искать их под ёлкой.</p>
+        <p>Северный полюс передаёт вам командование. Доставляйте подарки и наполните счастьем все шесть регионов к шести утра.</p>
         <div className="mission-facts"><span><Clock3 size={15}/> {TOTAL_TURNS} хода</span><span><Globe2 size={15}/> 6 регионов</span><span><Zap size={15}/> {RULES.actionsPerTurn} действия на ход</span></div>
       </div>
       <form className="briefing" onSubmit={event => {event.preventDefault();setTouched(true);if(!invalid)start()}}>

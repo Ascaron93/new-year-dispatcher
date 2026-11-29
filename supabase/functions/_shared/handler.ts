@@ -1,6 +1,5 @@
 import { playerName, RULES } from './config.ts'
 import { replay } from './replay.ts'
-import { shiftSeed } from './shift.ts'
 
 type Dependencies = {
   rpc: <T>(name: string,args: Record<string,unknown>) => Promise<T>;
@@ -47,7 +46,7 @@ export function createHandler({rpc,publicKeys,rateSalt}:Dependencies) {
       fail('Запрос слишком большой.',413):fail('Запрос повреждён.',400)}
     if (!data || typeof data!=='object' || Array.isArray(data)) return fail('Неверный формат запроса.',400)
     const body = data as Record<string,unknown>
-    const {kind,token,session,version,actions} = body
+    const {kind,token,session,version,orders} = body
     if (kind!=='start'&&kind!=='list'&&kind!=='submit') return fail('Неизвестная команда.',400)
     const ip = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-real-ip') ??
       req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? 'unknown'
@@ -55,38 +54,35 @@ export function createHandler({rpc,publicKeys,rateSalt}:Dependencies) {
       const bucket = (await digest(rateSalt+'|'+ip.slice(0,96))).slice(0,40)
       const allowed = await rpc<boolean>('operation_allow',{p_kind:kind,p_bucket:bucket})
       if (!allowed) return fail('Слишком много запросов. Повторите позже.',429)
+      if (kind!=='submit' && version!==RULES.version) return fail('Обновите страницу до новой версии игры.',409)
       if (kind==='start') {
         const name = typeof body.name==='string'&&body.name.length<=96 ? playerName(body.name):null
         if (!name) return fail('Имя должно содержать от 2 до 24 допустимых символов.',400)
         const oneTimeToken = hex(crypto.getRandomValues(new Uint8Array(32)))
-        const seed = shiftSeed()
-        const started = await rpc<object>('operation_start',{p_name:name,p_seed:seed,
+        const started = await rpc<object>('operation_start',{p_name:name,p_seed:0,
           p_token_hash:await digest(oneTimeToken),p_version:RULES.version})
         return reply({...started,token:oneTimeToken})
       }
       if (kind==='list') {
         const search = typeof body.search==='string' ? body.search.slice(0,48).normalize('NFKC').trim() : ''
-        const order = typeof body.order==='string'&&['score','quality','delivery','recent'].includes(body.order)?body.order:'score'
-        return reply(await rpc<object>('operation_list',{p_search:search,p_best:body.best===true,p_order:order,p_version:RULES.version}))
+        return reply(await rpc<object>('operation_happiness_list',{p_search:search,p_version:RULES.version}))
       }
       if (typeof session!=='string'||!uuid.test(session)||typeof token!=='string'||!/^[0-9a-f]{64}$/.test(token))
         return fail('Некорректная рейтинговая сессия.',400)
       const tokenHash = await digest(token)
       const credentials = {p_session:session,p_token_hash:tokenHash}
-      const entry = await rpc<{seed:number;version:string;published:string|null;removed:boolean;expired:boolean}|null>('operation_lookup',credentials)
+      const entry = await rpc<{version:string;published:string|null;removed:boolean;expired:boolean}|null>('operation_happiness_lookup',credentials)
       if (!entry) return fail('Сессия не найдена или токен недействителен.',404)
+      if (version!==RULES.version||entry.version!==RULES.version) return fail('Эта версия игры устарела. Обновите страницу.',409)
       if (entry.published) return reply({id:entry.published})
       if (entry.removed) return fail('Результат снят с рейтинга.',410)
       if (entry.expired) return fail('Срок действия рейтинговой сессии истёк.',410)
-      if (version!==RULES.version||entry.version!==RULES.version) return fail('Эта версия игры устарела. Обновите страницу.',409)
       let run: ReturnType<typeof replay>
-      try {run = replay(entry.seed,actions)}
+      try {run = replay(orders)}
       catch (reason) {return fail(reason instanceof Error?reason.message:'Не удалось проверить журнал.',422)}
-      const {game,result} = run
-      const id = await rpc<string>('operation_submit',{...credentials,p_version:version,p_result:{
-        score:result.points,rate:result.rate,correct:result.correct/result.orders,errorRate:result.errorRate,
-        resolved:game.resolved,budget:Math.round(game.budget),morale:game.morale,integrity:game.integrity,title:result.title,
-      }})
+      const id = await rpc<string>('operation_happiness_submit',{
+        ...credentials, p_version:version, p_happiness:run.result.happiness,
+      })
       return reply({id})
     } catch {
       return fail('Общий рейтинг временно недоступен. Повторите попытку.',503)

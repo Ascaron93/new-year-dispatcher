@@ -8,10 +8,3 @@ export const cityLights:Record<RegionId,readonly (readonly [number,number])[]> =
   as:[[44,33],[55,25],[67,25],[77,29],[88,23],[100,14],[116,40],[140,36]],
   oc:[[115,-32],[131,-12],[139,-35],[145,-38],[151,-34],[153,-27],[147,-9],[175,-37]],
 }
-
-export const mapEffects = {
-  weather:['storm','airspace'],
-  disrupted:['storm','airspace','navigation'],
-  stormRadius:[42,68] as const,
-  signalSpeed:[7,17] as const,
-} as const

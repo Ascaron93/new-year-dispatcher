@@ -1,55 +1,40 @@
-import { ArrowRight, ClipboardCopy, Download, Gift, Medal, RotateCcw, Send, Sparkles, Trophy } from 'lucide-react'
+import { ClipboardCopy, Download, Gift, RotateCcw, Send, Trophy } from 'lucide-react'
 import { useState } from 'react'
-import type { ReactNode } from 'react'
-import { motion } from 'motion/react'
-import { gameTime, REGIONS, RULES } from '../../supabase/functions/_shared/config.ts'
+import { REGIONS, RULES, gameTime } from '../../supabase/functions/_shared/config.ts'
 import { score } from '../../supabase/functions/_shared/scoring.ts'
-import type { Sample } from '../../supabase/functions/_shared/types.ts'
 import { Modal, PageHead } from '../components/ui.tsx'
+import { WorldMap } from '../components/Map.tsx'
+import { RadioDialog } from '../components/RadioDialog.tsx'
 import { number, pct } from '../format.ts'
 import { useProfile } from '../services/profile.ts'
 import { removePublication, sendResult } from '../services/ranking.ts'
 import { useSession } from '../services/session.ts'
-import { finale } from '../story/situation.ts'
-import { characters, world } from '../story/world.config.ts'
-import { radioPages, storyCopy } from '../story/communications.ts'
-import { WorldMap } from '../components/Map.tsx'
-import { RadioDialog, RadioPortrait } from '../components/RadioDialog.tsx'
-import { Gold } from '../components/Gold.tsx'
+import { world } from '../story/world.config.ts'
 
-function Graph({label,history,value,max,color}:{
-  label:string;history:Sample[];value:'delivered'|'morale'|'budget';max:number;color:string
-}) {
-  const path = history.map((item,index)=>(index?'L':'M')+(12+item.second/RULES.duration*284)+' '+(82-Math.min(1,item[value]/max)*68)).join(' ')
-  return <figure className="graph"><figcaption><span>{label}</span><strong>{number(history.at(-1)?.[value]??0)}{value==='morale'?'%':''}</strong></figcaption>
-    <svg viewBox="0 0 308 96" role="img" aria-label={'График · '+label}>
-      <path d="M12 14H296M12 48H296M12 82H296" stroke="var(--line)" strokeDasharray="4 4"/>
-      <path d={path+' L296 82H12Z'} fill={color} opacity=".12"/>
-      <path d={path} stroke={color} strokeWidth="2.2" fill="none" vectorEffect="non-scaling-stroke"/>
-    </svg><div><time>{gameTime(0)}</time><time>{gameTime(RULES.duration/2)}</time><time>{gameTime(RULES.duration)}</time></div></figure>
-}
+const victoryPages = [
+  'Все шесть регионов празднуют. Подарки доставлены, и по всему миру зажигаются огни. Спасибо за эту ночь, диспетчер!',
+]
+const lastTurnVictoryPages = [
+  'Ровно шесть утра. Последние подарки уже под ёлками, и все шесть регионов празднуют. Вы успели в самый последний момент, диспетчер!',
+]
 
-export function ReportScreen({home,again,rankings,motionEnabled,showEnding,dismissEnding}:{
-  home:()=>void;again:()=>void;rankings:()=>void;motionEnabled:boolean;showEnding:boolean;dismissEnding:()=>void
-}) {
-  const session = useSession(state=>state.current)!
-  const {game,ranked} = session
-  const result = score(game)
+export function ReportScreen({home,rankings,victory}: {home:()=>void;rankings:()=>void;victory?:()=>void}) {
+  const {game,ranked} = useSession(state=>state.current)!
   const profile = useProfile()
-  const [status,setStatus] = useState('')
+  const result = score(game)
+  const title = result.won ? 'Все регионы заполнены' : 'Смена завершена'
   const sent = profile.published.some(item=>item.session===ranked?.id)
+  const [status,setStatus] = useState('')
   const [submitting,setSubmitting] = useState(false)
   const [confirm,setConfirm] = useState(false)
-  const [reading,setReading] = useState(false)
-  const {ending,won}=finale(game)
-  const speaker=characters[ending.speaker]
-  const summary = world.title+'\n'+ending.title+' · '+number(result.points)+' баллов\nДоставка '+pct(result.rate,1)+' · Ошибки '+pct(result.errorRate,1)+'\n'+storyCopy(result.rank)+' · '+result.title
+  const summary = [world.title, title, 'Счастье регионов · '+number(result.happiness)+' / '+number(RULES.totalMax)+' · '+pct(result.rate,1),
+    ...REGIONS.map(({id,name})=>name+' · '+game.happinessByRegion[id]+' / '+RULES.regionMax)].join('\n')
 
   async function publish() {
-    if (!ranked) return
+    if (!ranked || submitting || sent) return
     setSubmitting(true);setConfirm(false)
     try {
-      const response = await sendResult(ranked,game.actions)
+      const response = await sendResult(ranked,game.orders)
       profile.publish(ranked.id,response.id);removePublication(ranked.id);setStatus('Результат опубликован.')
     } catch (error) {
       setStatus(error instanceof Error?error.message:'Не удалось опубликовать результат.')
@@ -74,12 +59,12 @@ export function ReportScreen({home,again,rankings,motionEnabled,showEnding,dismi
     context.fillStyle='#7bd9ee';context.font='700 25px "Golos Text Variable", sans-serif'
     context.fillText(world.title.toUpperCase(),84,127)
     context.fillStyle='#ecf7ff';context.font='800 102px "Manrope Variable", sans-serif'
-    context.fillText(number(result.points),84,267)
-    context.font='700 41px "Golos Text Variable", sans-serif';context.fillText(ending.title,84,340)
+    context.fillText(pct(result.rate,1),84,267)
+    context.font='700 41px "Golos Text Variable", sans-serif';context.fillText(title,84,340)
     context.fillStyle='#f4c47c';context.font='600 28px "Golos Text Variable", sans-serif'
-    context.fillText(result.title,84,406)
+    context.fillText(number(result.happiness)+' / '+number(RULES.totalMax),84,406)
     context.fillStyle='#a7c5d9';context.font='500 26px "Golos Text Variable", sans-serif'
-    context.fillText('Доставка '+pct(result.rate,1)+'   ·   Ошибки '+pct(result.errorRate,1),84,511)
+    context.fillText('Счастье регионов',84,511)
     const file = await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'))
     if (!file) {setStatus('Не удалось создать карточку результата.');return}
     const link=document.createElement('a');const url=URL.createObjectURL(file)
@@ -87,50 +72,42 @@ export function ReportScreen({home,again,rankings,motionEnabled,showEnding,dismi
     window.setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
 
-  const stats:readonly [string,ReactNode][] = [
-    ['Заказы',number(result.orders)],['Доставлено',number(result.delivered)],['Правильно',number(result.correct)],
-    ['Не доставлено',number(result.orders-result.delivered)],['Ошибки',pct(result.errorRate,1)],['Устранено',number(game.resolved)],
-    ['Пропущено',number(game.missed)],['Бюджет',<Gold amount={game.budget}/>],['Магия',number(game.magic)],
-    ['Мораль',pct(game.morale/100)],['Инфраструктура',pct(game.integrity/100)],
-  ]
-  return <main className="page report"><PageHead title={world.report} detail={'Смена завершена · '+world.date+', '+gameTime(RULES.duration)} back={home}/>
-    <motion.section initial={motionEnabled?{opacity:0,y:10}:false} animate={{opacity:1,y:0}} className={'panel report-hero '+(won?'win':'loss')} data-ending={ending.id} data-look={ending.look}>
-      {ending.id==='wonder'&&<div className="fireworks" aria-hidden="true">{[0,1,2].map(i=><i key={i}/>)}</div>}
+
+  const clock = game.turn * 15
+  const graph = game.history.map((value,index)=>(index?'L':'M')+(12+index/game.turn*284)+' '+(82-value/RULES.totalMax*68)).join(' ')
+  return <main className="page report"><PageHead title={world.report} detail={'Ход '+game.turn+' из '+RULES.turns+' · '+gameTime(clock)} back={home}/>
+    <section className={'panel report-hero '+(result.won?'win':'loss')}>
+      {result.won && <div className="fireworks" aria-hidden="true">{[0,1,2].map(i=><i key={i}/>)}</div>}
       <div className="report-insignia"><Trophy size={38}/></div>
-      <div><span className="report-state">{won?'ЦЕЛЬ ДОСТИГНУТА':'ИТОГ СМЕНЫ'}</span><h2>{ending.title}</h2><p><Medal size={17}/>{storyCopy(result.rank)} · {result.title}</p></div>
-      <div className="points"><strong>{number(result.points)}</strong><span>БАЛЛОВ</span></div>
-    </motion.section>
-    <button type="button" className="panel ending-transmission" onClick={()=>setReading(true)}>
-      <span className="radio-avatar-mini"><RadioPortrait speaker={ending.speaker}/></span>
-      <span><strong>Обращение Санта-Клауса</strong><small>{speaker.role} · {gameTime(RULES.duration)}</small></span><ArrowRight size={17}/>
-    </button>
+      <div><h2>{title}</h2><p>{number(result.happiness)} / {number(RULES.totalMax)} счастья</p></div>
+      <div className="points"><strong>{pct(result.rate,1)}</strong></div>
+    </section>
     <div className="button-row report-actions">
       {ranked && <button type="button" className="primary" disabled={sent||submitting} onClick={()=>setConfirm(true)}><Send size={16}/>{sent?'Опубликовано':submitting?'Отправляем…':'Опубликовать результат'}</button>}
       <button type="button" className="secondary" onClick={rankings}><Trophy size={16}/> Общий рейтинг</button>
       <button type="button" className="secondary" onClick={download}><Download size={16}/> Скачать изображение</button>
       <button type="button" className="secondary" onClick={copy}><ClipboardCopy size={16}/> Скопировать результат</button>
-      <button type="button" className="secondary" onClick={again}><RotateCcw size={16}/> Начать новую игру</button>
+      <button type="button" className="secondary" onClick={home}><RotateCcw size={16}/> Начать новую игру</button>
     </div>
-    {status&&<p className="form-note info" role="status">{status}</p>}
+    {status && <p className="form-note info" role="status">{status}</p>}
     <div className="report-grid">
-      <section className="panel content-card"><h2><Gift size={20}/> Показатели смены</h2><div className="report-stats">{stats.map(([label,value])=><span key={label}><small>{label}</small><b>{value}</b></span>)}</div></section>
-      <section className="panel content-card"><h2><Sparkles size={20}/> Начисление баллов</h2><div className="score-breakdown">
-        {[...result.breakdown,...result.bonuses].map(item=><span key={item.label}>{item.label}<b>{number(Math.round(item.value))}</b></span>)}</div></section>
+      <section className="panel content-card"><h2><Gift size={20}/> Результаты регионов</h2><div className="score-breakdown">{REGIONS.map(({id,name})=>
+        <span key={id}>{name}<b>{game.happinessByRegion[id]} / {RULES.regionMax} · {pct(game.happinessByRegion[id]/RULES.regionMax,1)}</b></span>)}</div></section>
+      <section className="panel content-card"><h2>Счастье по ходам</h2><figure className="graph">
+        <svg viewBox="0 0 308 96" role="img" aria-label="Рост счастья регионов от нуля до завершения смены">
+          <path d="M12 14H296M12 48H296M12 82H296" stroke="var(--line)" strokeDasharray="4 4"/>
+          <path d={graph} stroke="var(--cyan)" strokeWidth="2.2" fill="none"/>
+        </svg><div><span>0</span><span>{game.turn}</span></div>
+      </figure></section>
     </div>
-    {ending.id==='wonder'&&<div className="ending-map"><WorldMap game={game} selected={null} animated={motionEnabled}/></div>}
-    <section className="panel content-card"><h2>Динамика смены</h2><div className="graphs">
-      <Graph label="Доставка" history={game.history} value="delivered" max={result.orders} color="#76e0f2"/>
-      <Graph label="Мораль" history={game.history} value="morale" max={100} color="#70e1aa"/>
-      <Graph label="Бюджет" history={game.history} value="budget" max={Math.max(100000,...game.history.map(s=>s.budget))} color="#f6bf76"/>
-    </div></section>
-    <div className="report-grid">
-      <section className="panel content-card"><h2>Результаты регионов</h2><div className="score-breakdown">{game.regions.map((region,i)=><span key={region.id}>{REGIONS[i].name}<b>{pct(region.delivered/region.orders)} · {number(region.errors)} ошиб.</b></span>)}</div></section>
-      <section className="panel content-card"><h2>{world.directives}</h2>{game.decisions.length?<ul className="decision-list">{game.decisions.slice(-8).reverse().map((item,i)=><li key={i}>{storyCopy(item)}</li>)}</ul>:<p className="muted">Распоряжений за смену не поступило.</p>}</section>
-    </div>
-    <button type="button" className="text-button" onClick={home}>В главное меню <ArrowRight size={16}/></button>
-    {confirm&&<Modal title="Опубликовать результат?" close={()=>setConfirm(false)}><p>Результат и игровое имя появятся в общей таблице.</p>
-      <div className="button-row"><button type="button" className="secondary" onClick={()=>setConfirm(false)}>Отмена</button><button type="button" className="primary" onClick={publish}>Опубликовать</button></div></Modal>}
-    {(showEnding||reading)&&<RadioDialog speaker={ending.speaker} second={RULES.duration}
-      pages={[...radioPages(ending.quote),ending.detail]} close={()=>{setReading(false);dismissEnding()}}/>}
+    {result.won && <div className="ending-map"><WorldMap game={game} selected={null}/></div>}
+    {victory && <RadioDialog speaker="santa" second={clock} title="Операция завершена успешно"
+      pages={game.turn===RULES.turns?lastTurnVictoryPages:victoryPages}
+      close={victory} closeLabel="К рейтингу"/>}
+    {confirm && <Modal title="Опубликовать результат?" close={()=>setConfirm(false)}>
+      <p>Сумма счастья и игровое имя появятся в общей таблице.</p>
+      <div className="button-row"><button type="button" className="secondary" onClick={()=>setConfirm(false)}>Отмена</button>
+        <button type="button" className="primary" onClick={publish}>Опубликовать</button></div>
+    </Modal>}
   </main>
 }

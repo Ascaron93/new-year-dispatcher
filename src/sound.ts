@@ -30,7 +30,6 @@ let desired: Cue = 'menu'
 let interval: number | undefined
 let activeNotes = 0
 let previousEffect = 0
-let musicSilence = false
 let turnClockLoading: Promise<AudioBuffer|undefined> | undefined
 
 function volumes(immediate=false) {
@@ -38,7 +37,7 @@ function volumes(immediate=false) {
   const {settings} = useProfile.getState()
   const levels = [
     [master.gain,settings.muted?0:settings.master,.07],
-    [music.gain,musicSilence?0:settings.music,.08],
+    [music.gain,settings.music,.08],
     [fx.gain,settings.effects,.06],
   ] as const
   for (const [gain,value,fade] of levels) {
@@ -48,11 +47,6 @@ function volumes(immediate=false) {
 }
 useProfile.subscribe((state,prev) => {if (state.settings !== prev.settings) volumes()})
 
-export function setMusicSilence(silent:boolean) {
-  if (musicSilence===silent) return
-  musicSilence=silent
-  volumes()
-}
 
 export function audioNeedsActivation() {
   const cue = recordingFor(desired)
@@ -252,7 +246,7 @@ function schedule() {
 }
 
 export function sound(effect: keyof typeof effects) {
-  if (!context || !fx || context.state !== 'running' || musicSilence || useProfile.getState().settings.muted) return
+  if (!context || !fx || context.state !== 'running' || useProfile.getState().settings.muted) return
   const at = context.currentTime
   if (effect === 'click' && at-previousEffect < .075) return
   previousEffect = at

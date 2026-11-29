@@ -15,7 +15,7 @@ export function TurnClock({running,onClick}:{running:boolean;onClick:()=>void}) 
   const metal=dial+'-metal'
   const cracks=dial+'-cracks'
   return <button type="button" className="primary end-turn" data-guide-target="end-turn" data-running={running||undefined}
-    aria-label="Завершить ход" title="Завершить ход" disabled={running} onClick={onClick}>
+    aria-label="Завершить ход" title="Завершить ход" disabled={running} onClick={event=>{if(event.detail<=1) onClick()}}>
     <svg viewBox="0 0 80 80" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <defs>
         <linearGradient id={enamel} x2="78%" y2="100%">

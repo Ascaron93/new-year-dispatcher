@@ -1,97 +1,112 @@
-import { RULES } from '../supabase/functions/_shared/config.ts'
-import { act, createGame, crewAt, forecast, progress } from '../supabase/functions/_shared/engine.ts'
-import { catalog } from '../supabase/functions/_shared/events.ts'
+import { pathToFileURL } from 'node:url'
+import { GIFT_TYPES, REGIONS, RULES } from '../supabase/functions/_shared/config.ts'
+import { buy, createGame, endTurn, setPlan } from '../supabase/functions/_shared/engine.ts'
 import { score } from '../supabase/functions/_shared/scoring.ts'
-import type { Directive, Game, Operation } from '../supabase/functions/_shared/types.ts'
+import { replay } from '../supabase/functions/_shared/replay.ts'
+import type { GiftType, RegionId } from '../supabase/functions/_shared/types.ts'
 
-const strategies = ['Бездействие','Экономия','Максимальный выпуск','Приоритет качества','Сбалансированное управление'] as const
-type Strategy = typeof strategies[number]
-
-function manage(game:Game,strategy:Strategy) {
-  const t = game.second
-  const total = progress(game)
-  const remaining = game.regions.filter(r=>r.orders>r.delivered).sort((a,b)=>forecast(game,a)-forecast(game,b))
-  const weak = remaining[0]
-  const strong = [...game.regions].sort((a,b)=>forecast(game,b)-forecast(game,a)).find(region=>region.id!==weak?.id&&crewAt(game,region.id).length>1)
-  const perform = (action:Directive) => !act(game,action)
-  const use = (id:Operation) => weak && perform({type:'operate',id,region:weak.id})
-  if (strategy==='Бездействие') return
-  if (!t) {
-    if (strategy==='Приоритет качества') {perform({type:'elves',from:4,to:2,count:3});perform({type:'elves',from:0,to:2,count:4})}
-    if (strategy==='Максимальный выпуск') {
-      perform({type:'elves',from:2,to:0,count:6});perform({type:'elves',from:3,to:1,count:3})
-      perform({type:'elves',from:4,to:1,count:3});use('overtime');use('contract')
-    }
-    if (strategy==='Сбалансированное управление') perform({type:'elves',from:4,to:2,count:3})
-  }
-  const incidents = [...game.incidents].sort((a,b)=>catalog[b.template].severity-catalog[a.template].severity||a.deadline-b.deadline)
-  for (const item of incidents) {
-    const event = catalog[item.template]
-    const choices = event.choices.map((choice,i)=>({choice,i})).filter(({choice})=>!choice.miss)
-    const policy = strategy==='Экономия' ? 'cheap' : strategy==='Максимальный выпуск' ? 'first' :
-      strategy==='Приоритет качества' ? 'quality' : 'mixed'
-    const value = (i:number) => {
-      const option=event.choices[i]
-      const effect=option.effect
-      const cash=(option.cash??0)+(option.magic??0)*280
-      if (policy==='first') return i
-      if (policy==='cheap') return cash
-      const impact = (effect?.mod??[]).reduce((sum,m)=>sum + (m.key==='errors'?m.value*190000:-m.value*m.seconds*76),0)
-      const benefit = (effect?.integrity??0)*110+(effect?.morale??0)*100+(effect?.magic??0)*152+
-        (effect?.stock??0)*4+(effect?.cash??0)*.65-(effect?.orders??0)*6-(effect?.grounded??0)*1500
-      return cash*(policy==='quality'?.78:.92)+impact-benefit
-    }
-    choices.sort((a,b)=>value(a.i)-value(b.i))
-    for (const {i,choice} of choices) {
-      if (strategy==='Экономия' && ((choice.cash??0)>2900||(choice.magic??0)>0)) continue
-      if (perform({type:'resolve',id:item.id,choice:i})) break
-    }
-  }
-  if (!weak) return
-  const deficit = 1 - forecast(game,weak)
-  if (strong && deficit > .07 && forecast(game,strong)>.99 && t<338 &&
-    !game.crews.some(crew=>crew.busy==='travel'&&crew.target===weak.id)) perform({type:'move',from:strong.id,to:weak.id})
-  if (strategy==='Экономия') {
-    if (game.integrity<72&&t<275) use('maintenance')
-    if (deficit>.17&&t>310&&game.stock>150&&game.magic>=30) use('airlift')
-    return
-  }
-  if (strategy==='Максимальный выпуск') {
-    if (t<315 && total.rate<.9) {use('overtime');use('contract');use('reserve')}
-    if (game.morale<53) use('bonus')
-    if (game.integrity<65) use('restore')
-    if (deficit>.06) use('sprint')
-    return
-  }
-  if (t<299 && game.budget>18500 && deficit>.035) use('reserve')
-  if (game.integrity<83&&t<317&&game.budget>8000) use('maintenance')
-  if (game.morale<79&&t>110&&game.budget>8500) use('bonus')
-  if (game.stock<350&&t>60&&t<339&&game.budget>8700) {
-    use('procure')
-    if (strategy==='Сбалансированное управление'&&game.morale>82) use('contract')
-  }
-  if (strategy==='Сбалансированное управление'&&t===165&&game.budget>40000) use('hire')
-  if (game.elves[4]>=2 && t>160) perform({type:'elves',from:4,to:strategy==='Приоритет качества'?2:0,count:Math.min(game.elves[4],5)})
-  if (game.integrity<69&&game.magic>35) use('restore')
-  if (t>=270 && remaining.length && deficit>.035 && game.stock>200 && game.magic>=30) use('airlift')
-  if (t>=160 && deficit>.11 && game.magic>=45 && game.stock>350) use('boost')
-  if (t>=238 && deficit>.07 && game.budget>8000 && game.stock>350) use('sprint')
+type Strategy = {
+  label: string
+  start: 'eu' | 'af'
+  maxFleet: number
+  maxWorkers: number
+  workersPerCrew: number
+  investmentEnds: number
+  dispatchEarlyUntil: number
+  parallel: number
+  idleOpeningTurns?: number
+  expectedWin: number
 }
 
-const count = Number(process.argv[2] || 150)
-for (const strategy of strategies) {
-  const runs = []
-  for (let i=0;i<count;i++) {
-    const game=createGame(Math.imul(2027+i,2654435761)>>>0)
-    while(game.second<RULES.duration) {
-      manage(game,strategy)
-      act(game,{type:'endTurn'})
+export function simulate(strategy: Strategy) {
+  const game = createGame()
+  const trace = []
+  for (let turn = 0; turn < (strategy.idleOpeningTurns ?? 0); turn++) endTurn(game)
+  const firstPlanningTurn = game.turn
+  while (!game.finished) {
+    const remaining = RULES.turns - game.turn + 1
+    if (game.turn <= strategy.investmentEnds) {
+      while (game.actions > 0) {
+        if (game.crews.length < game.energy && buy(game,'sled') === null) continue
+        if (game.crystals === game.crews.length && game.crystals < strategy.maxFleet &&
+          game.elves >= strategy.workersPerCrew * game.crews.length && buy(game,'crystal') === null) continue
+        if (game.elves < strategy.maxWorkers && buy(game,'elf') === null) continue
+        break
+      }
     }
-    runs.push(score(game))
+
+    const plan = structuredClone(game.plan)
+    const need = new Map<RegionId, number>()
+    const priority = new Map<RegionId, number>()
+    const assignments = { quality: 0, basic: 0 }
+    let free = game.crews.length
+    for (const region of REGIONS) {
+      const id = region.id
+      const inbound = game.crews.filter(crew=>crew.region===id&&crew.flight)
+      const incoming = inbound.reduce((sum,crew)=>sum+region[crew.flight!.gift],0)
+      const missing = Math.max(0,RULES.regionMax-game.happinessByRegion[id]-incoming)
+      const gift = plan.routes[id].gift
+      const units = remaining >= region.turns ? Math.ceil(missing/region[gift]) : 0
+      need.set(id, units)
+      priority.set(id, game.turn-firstPlanningTurn<strategy.dispatchEarlyUntil && id===strategy.start ? 100 :
+        region[gift]/region.turns + strategy.parallel * region.turns/remaining)
+      plan.routes[id].target = inbound.length
+      free -= inbound.length
+    }
+    const ranked = [...REGIONS].sort((a,b)=>priority.get(b.id)!-priority.get(a.id)!)
+    for (const region of ranked) {
+      const id=region.id
+      const target=Math.min(free,need.get(id)!)
+      plan.routes[id].target += target
+      assignments[plan.routes[id].gift] += target
+      free-=target
+    }
+    // Produce for departures this turn, then favor the type with remaining demand and least stock.
+    const workers = { quality: 0, basic: 0 }
+    const demand = { quality: 0, basic: 0 }
+    for (const {id} of REGIONS) demand[plan.routes[id].gift] += need.get(id)!
+    for (const gift of GIFT_TYPES) {
+      const shortage = Math.max(0, assignments[gift]-game.stock[gift])
+      const work = Math.max(0,shortage*RULES.progressPerBatch-game.progress[gift])
+      workers[gift]=Math.min(game.elves-workers.quality-workers.basic,work)
+    }
+    const extra: GiftType = demand.quality-game.stock.quality > demand.basic-game.stock.basic ? 'quality' : 'basic'
+    workers[extra] += game.elves-workers.quality-workers.basic
+    plan.workers=workers
+    const error=setPlan(game,plan)
+    if (error) throw new Error(error)
+    endTurn(game)
+    trace.push({turn:game.summary!.turn, elves:game.elves, sleds:game.crews.length, crystals:game.crystals,
+      happiness:game.happiness, regional:score(game).happiness, stock:{...game.stock}})
   }
-  const mean=(read:(item:typeof runs[number])=>number)=>runs.reduce((sum,run)=>sum+read(run),0)/runs.length
-  const wins=runs.filter(run=>run.rate>=RULES.deliveryGoal&&run.errorRate<=RULES.errorGoal).length
-  const scores=runs.map(run=>run.points).sort((a,b)=>a-b)
-  console.log([strategy,(mean(r=>r.rate)*100).toFixed(1)+'%',(mean(r=>r.errorRate)*100).toFixed(2)+'%',
-    Math.round(mean(r=>r.points)),scores[Math.floor(count*.1)],scores[Math.floor(count*.9)],wins+'/'+count].join(' | '))
+  return { game, trace, result: score(game), winTurn: game.history.indexOf(RULES.totalMax) }
+}
+
+const shared = {maxFleet:10,maxWorkers:32,workersPerCrew:2,dispatchEarlyUntil:1,parallel:25}
+export const quickEurope: Strategy = {
+  ...shared,label:'Быстрый старт в Европе',start:'eu',maxWorkers:36,workersPerCrew:1,investmentEnds:18,parallel:150,expectedWin:18,
+}
+const strategies: Strategy[] = [
+  quickEurope,
+  {...shared,label:'Старт в Африке',start:'af',workersPerCrew:3,investmentEnds:18,parallel:75,expectedWin:19},
+  {...shared,label:'Старт в Европе с двумя пропущенными ходами',start:'eu',investmentEnds:18,idleOpeningTurns:2,expectedWin:22},
+]
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const lowerBound = REGIONS.reduce((sum, region)=>{
+    const reward = Math.max(region.quality, region.basic)
+    const trips = Math.ceil(RULES.regionMax/reward)
+    return { batches: sum.batches+trips, progress: sum.progress+trips*RULES.progressPerBatch,
+      steps: sum.steps+trips*region.turns, income: sum.income+trips*reward }
+  },{batches:0,progress:0,steps:0,income:0})
+  console.log('Теоретический минимум', lowerBound)
+  for (const strategy of strategies) {
+    const run=simulate(strategy)
+    const repeated = replay(run.game.orders)
+    if (repeated.game.history.some((value,index)=>value!==run.game.history[index])) throw new Error('Повтор смены дал другой результат.')
+    if (run.winTurn !== strategy.expectedWin) throw new Error(strategy.label + ' · фактический ход полного заполнения ' + run.winTurn)
+    console.log(strategy.label, { winTurn:run.winTurn, ...run.result })
+    console.table(run.trace.filter(row=>[8,12,17,18,20,run.winTurn].includes(row.turn)))
+    if (process.argv.includes('--orders')) console.log(JSON.stringify(run.game.orders))
+  }
 }

@@ -2,41 +2,31 @@ import { Play, Radio, Snowflake } from 'lucide-react'
 import { MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RULES } from '../supabase/functions/_shared/config.ts'
-import { catalog } from '../supabase/functions/_shared/events.ts'
+import { score } from '../supabase/functions/_shared/scoring.ts'
 import { Brand, SoundButton } from './components/ui.tsx'
 import { GameScreen } from './screens/Game.tsx'
 import { Menu } from './screens/Menu.tsx'
 import type { Screen } from './screens/Menu.tsx'
 import { AboutScreen, RankingScreen, SettingsScreen, StatsScreen } from './screens/Profiles.tsx'
 import { ReportScreen } from './screens/Report.tsx'
-import { BlackoutScreen } from './screens/StoryScenes.tsx'
 import { playerName, useProfile } from './services/profile.ts'
 import { openSession, rankingEnabled } from './services/ranking.ts'
 import { interrupted, useSession } from './services/session.ts'
-import { audioNeedsActivation, enableAudio, musicFor, prepareMapMusic, setMusicSilence, sound } from './sound.ts'
-import { createRadio, incidentDispatch, observeRadio } from './story/communications.ts'
-import type { Dispatch } from './story/communications.ts'
-import { radioLimits, radioText } from './story/communications.config.ts'
-import { finale, situation } from './story/situation.ts'
-import { blackout } from './story/world.config.ts'
+import { audioNeedsActivation, enableAudio, musicFor, prepareMapMusic, sound } from './sound.ts'
 
 export function App() {
   const [launched,setLaunched] = useState(false)
   const launchDialog = useRef<HTMLDialogElement>(null)
   const [screen,setScreen] = useState<Screen>('menu')
   const [rankingBack,setRankingBack] = useState<'menu'|'report'>('menu')
+  const [showVictory,setShowVictory] = useState(false)
   const [busy,setBusy] = useState(false)
-  const [error,setError] = useState(interrupted?radioText.interruption:'')
+  const [error,setError] = useState(interrupted?'Прошлая смена прервана перезагрузкой.':'')
   const [audioError,setAudioError] = useState(false)
   const prefersReducedMotion = useReducedMotion()
   const animated = useProfile(state=>state.settings.motion) && !prefersReducedMotion
   const sessionId = useSession(state=>state.current?.id)
   const game = useSession(state=>state.current?.game)
-  const heard = useRef({session:'',message:0,second:0})
-  const radio = useRef<ReturnType<typeof createRadio>|null>(null)
-  const [dispatches,setDispatches] = useState<readonly Dispatch[]>([])
-  const [incoming,setIncoming] = useState<readonly Dispatch[]>([])
-  const [endingRead,setEndingRead] = useState(false)
   useLayoutEffect(()=>{window.scrollTo(0,0)},[screen])
   useLayoutEffect(()=>{
     const dialog = launchDialog.current
@@ -48,8 +38,7 @@ export function App() {
   const showReport = useCallback(()=>{
     const current=useSession.getState().current
     if (!current) return
-    setMusicSilence(false)
-    musicFor(finale(current.game).cue)
+    musicFor(score(current.game).won?'win':'loss')
     setScreen('report')
   },[])
 
@@ -57,56 +46,23 @@ export function App() {
     const unsubscribe = useSession.subscribe(({current},{current:previous})=>{
       if (!current) return
       if (current.id !== previous?.id) {
-        heard.current = {session:current.id,message:current.game.log[0]?.id ?? 0,second:0}
-        radio.current=createRadio(current.game)
-        setDispatches([])
-        setIncoming([])
-        setEndingRead(false)
         musicFor('start')
         return
       }
-      if (current.guiding!==previous.guiding) return
-      const {game} = current
-      const view=situation(game)
-      const beforeRadio=radio.current??createRadio(game)
-      const afterRadio=observeRadio(beforeRadio,game,view)
-      radio.current=afterRadio
-      const hasDispatch=afterRadio.dispatches!==beforeRadio.dispatches
-      // The current and prior stores share the simulation. Compare observed outputs via snapshots.
-      const old = heard.current
-      const last = game.log[0]?.id ?? 0
-      if (old.session === current.id) {
-        const rows = game.log.filter(item=>item.id>old.message)
-        const arrivals = game.incidents.filter(item=>item.id>old.message)
-        if (game.second<RULES.duration) {
-          const messages=arrivals.map(item=>incidentDispatch(game,item,current.guiding))
-          const authored=hasDispatch?afterRadio.dispatches[0]:undefined
-          if (authored&&!messages.some(item=>item.speaker===authored.speaker&&item.text===authored.text)) messages.push(authored)
-          if (messages.length) {
-            messages.sort((a,b)=>b.priority-a.priority||a.second-b.second)
-            if (!current.guiding) setIncoming(queue=>[...queue,...messages])
-            setDispatches(history=>[...messages,...history].slice(0,radioLimits.history))
-          }
-        }
-        if (arrivals.some(item=>catalog[item.template].severity===3)) sound('critical')
-        else if (arrivals.length) sound('incident')
-        else if (rows.some(item=>item.sender==='Геоцентр')) sound('delivery')
-        else if (hasDispatch) sound('radio')
-        else if (rows.some(item=>['Эльф-аналитик','Дед Мороз','Контроль качества'].includes(item.sender))) sound('message')
-        if (game.second>old.second && game.second===RULES.duration-RULES.turnMinutes) sound('countdown')
+      if (current.game.finished && !previous.game.finished) {
+        const won = score(current.game).won
+        setShowVictory(won)
+        sound(won?'victory':'failure')
+        showReport()
+      } else if (current.game.summary?.turn !== previous.game.summary?.turn && current.game.summary?.arrived) {
+        sound('delivery')
       }
-      heard.current = {session:current.id,message:last,second:game.second}
-      if (game.second>=RULES.duration) {
-        const {ending,cue}=finale(game)
-        sound('midnight');window.setTimeout(()=>{if(useSession.getState().current?.id===current.id)sound(cue==='win'?'victory':'failure')},510)
-        if (ending.id==='lost') {musicFor(cue);setScreen('blackout')}
-        else showReport()
-      } else musicFor(view.chapter.cue)
     })
     return unsubscribe
   },[showReport])
   function home() {
-    useSession.getState().stop();setMusicSilence(false);musicFor('menu');setError('');setScreen('menu')
+    setShowVictory(false)
+    useSession.getState().stop();musicFor('menu');setError('');setScreen('menu')
   }
   function navigate(target:Screen) {
     if (busy) return
@@ -118,9 +74,9 @@ export function App() {
     if (rankingBack==='report' && game) showReport()
     else home()
   }
-  function finishBlackout() {
-    setEndingRead(true)
-    showReport()
+  function finishVictory() {
+    setShowVictory(false)
+    navigate('ranking')
   }
   async function start() {
     if (busy) return
@@ -155,11 +111,8 @@ export function App() {
 
   const inGame = screen==='game'
   const openPage = screen==='menu'?<Menu navigate={navigate} start={()=>void start()} busy={busy} error={error}/>:
-    inGame?<GameScreen key={sessionId} onHome={home} onRestart={()=>void start()}
-      motionEnabled={animated} dispatches={dispatches} incoming={incoming} dismissIncoming={()=>setIncoming(queue=>queue.slice(1))}/>:
-    screen==='blackout' && game?<BlackoutScreen game={game} report={finishBlackout} animated={animated}/>:
-    screen==='report'?<ReportScreen home={home} again={home} rankings={()=>navigate('ranking')} motionEnabled={animated}
-      showEnding={!endingRead} dismissEnding={()=>setEndingRead(true)}/>:
+    inGame?<GameScreen key={sessionId} onHome={home} onRestart={()=>void start()} motionEnabled={animated}/>:
+    screen==='report'?<ReportScreen home={home} rankings={()=>navigate('ranking')} victory={showVictory?finishVictory:undefined}/>:
     screen==='ranking'?<RankingScreen back={returnFromRanking}/>:
     screen==='stats'?<StatsScreen back={home}/>:screen==='settings'?<SettingsScreen back={home}/>:<AboutScreen back={home}/>
 
@@ -172,7 +125,7 @@ export function App() {
       }}
       onKeyDownCapture={event=>{if(launched && event.isTrusted && !event.repeat && audioNeedsActivation()) unlockAudio()}}>
       {!inGame&&<header className="app-header"><div><Brand home={()=>{if(!busy)home()}}/>
-        <div className="app-status"><span className={screen==='blackout'?'signal-weak':undefined}><Radio size={15}/>{screen==='blackout'?blackout.signal:'СВЯЗЬ УСТАНОВЛЕНА'}</span><SoundButton/></div>
+        <div className="app-status"><span><Radio size={15}/>СВЯЗЬ УСТАНОВЛЕНА</span><SoundButton/></div>
       </div></header>}
       {audioError&&<div className="audio-warning" role="status"><Snowflake size={14}/> Звуковое устройство недоступно. <button type="button" className="text-button" onClick={()=>unlockAudio()}>Повторить</button></div>}
       <motion.div key={screen} data-screen={screen} initial={animated?{opacity:0,y:5}:false} animate={{opacity:1,y:0}} transition={{duration:.23}}>

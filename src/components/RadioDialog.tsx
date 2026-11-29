@@ -23,9 +23,9 @@ export function RadioPortrait({speaker}:{speaker:Speaker}) {
   return <span className="radio-portrait" style={style} aria-hidden="true"/>
 }
 
-export function RadioDialog({speaker,second,pages,close,title,anchored=false,actionRequired=false,hasNext=false,onReady}:{
+export function RadioDialog({speaker,second,pages,close,title,portraitBackground,anchored=false,actionRequired=false,hasNext=false,onReady,closeLabel='Закрыть'}:{
   speaker:Speaker;second:number;pages:readonly string[];close:()=>void
-  title?:string;anchored?:boolean;actionRequired?:boolean;hasNext?:boolean;onReady?:()=>void
+  title?:string;portraitBackground?:string;anchored?:boolean;actionRequired?:boolean;hasNext?:boolean;onReady?:()=>void;closeLabel?:string
 }) {
   const ref=useRef<HTMLDialogElement>(null)
   const nextButton=useRef<HTMLButtonElement>(null)
@@ -47,7 +47,7 @@ export function RadioDialog({speaker,second,pages,close,title,anchored=false,act
   const label='Сообщение · '+character.name
   const className='radio-dialog'+(hostile?' radio-intrusion':'')
   const card=<div className="radio-card">
-      <div className="radio-card-portrait"><RadioPortrait speaker={speaker}/></div>
+      <div className="radio-card-portrait" style={portraitBackground?{background:portraitBackground,padding:6}:undefined}><RadioPortrait speaker={speaker}/></div>
       {hostile&&<span className="radio-interference" aria-hidden="true"/>}
       <header className="radio-heading">
         <span className="radio-badge"><Icon aria-hidden="true"/></span>
@@ -67,7 +67,7 @@ export function RadioDialog({speaker,second,pages,close,title,anchored=false,act
             setPage(page+1)
             if(page+1===pages.length-1) onReady?.()
           }
-        }}>{continues?<>Далее <ArrowRight size={19}/></>:'Закрыть'}</button>}
+        }}>{continues?<>Далее <ArrowRight size={19}/></>:closeLabel}</button>}
       </footer>
     </div>
   if (anchored) return <section className={className+' guide-radio'} role="dialog" aria-label={label} aria-describedby={id}>{card}</section>
